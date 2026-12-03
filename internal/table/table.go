@@ -23,6 +23,12 @@ const (
 	// minFan is how far cards that lie on each other are kept apart when a
 	// column is pressed together, as a part of what they are normally.
 	minFan = 0.2
+	// A pile has a height: a card that lies straight on another lies
+	// higher by pileCard of the width of a card. The height goes up in
+	// steps of pileStep of that width, so that the edges of the cards
+	// under it show.
+	pileCard = 1.0 / 200
+	pileStep = 1.0 / 60
 )
 
 // The smallest and the largest width of a card, in pixels.
@@ -38,6 +44,7 @@ type Layout struct {
 
 	stacks []image.Point   // the place of every stack
 	cards  [][]image.Point // the place of every card of every stack
+	tops   [][]int         // for every card the top card of the pile it is in
 }
 
 // New lays a game out on a table of w by h pixels.
@@ -58,25 +65,41 @@ func New(g *solitaire.Game, w, h int) *Layout {
 	left := math.Round((float64(w) - (columns-1)*stepX - cw) / 2)
 	top := math.Round(cw * margin)
 	bottom := float64(h) - top
+	step := max(2, math.Round(cw*pileStep)) // two pixels show an edge
 	for _, s := range g.Stacks {
 		at := image.Pt(int(left+math.Round(s.X*stepX)), int(top+math.Round(s.Y*(ch+math.Round(cw*gapY)))))
 		l.stacks = append(l.stacks, at)
 
-		// How far every card lies from the place of the stack.
+		// How far every card lies from the place of the stack, and how
+		// many cards lie under it in its pile.
 		xs, ys := make([]float64, len(s.Cards)), make([]float64, len(s.Cards))
+		under, tops := make([]int, len(s.Cards)), make([]int, len(s.Cards))
 		for i := 1; i < len(s.Cards); i++ {
 			xs[i], ys[i] = xs[i-1], ys[i-1]
-			if s.Spread > 0 && i <= len(s.Cards)-s.Spread || s.Bundle > 1 && i%s.Bundle != 0 {
-				continue // straight on the card under it
-			}
+			dx, dy := s.ClosedX, s.ClosedY
 			if s.Cards[i-1].Open {
-				xs[i] += s.OpenX * cw
-				ys[i] += s.OpenY * ch
-			} else {
-				xs[i] += s.ClosedX * cw
-				ys[i] += s.ClosedY * ch
+				dx, dy = s.OpenX, s.OpenY
+			}
+			bundled := s.Bundle > 1 && i%s.Bundle != 0
+			if bundled || s.Spread > 0 && i <= len(s.Cards)-s.Spread || dx == 0 && dy == 0 {
+				under[i] = under[i-1] + 1 // straight on the card under it
+				continue
+			}
+			xs[i] += dx * cw
+			ys[i] += dy * ch
+			// A card that is spread out stays at the height of the pile
+			// under it. The next bundle is a pile of its own.
+			if s.Bundle <= 1 {
+				under[i] = under[i-1]
 			}
 		}
+		for i := len(tops) - 1; i >= 0; i-- {
+			tops[i] = i
+			if i+1 < len(tops) && xs[i+1] == xs[i] && ys[i+1] == ys[i] {
+				tops[i] = tops[i+1]
+			}
+		}
+		l.tops = append(l.tops, tops)
 		// A column that does not fit is pressed together.
 		press := 1.0
 		if n := len(s.Cards); n > 0 && ys[n-1] > 0 {
@@ -86,7 +109,8 @@ func New(g *solitaire.Game, w, h int) *Layout {
 		}
 		places := make([]image.Point, len(s.Cards))
 		for i := range places {
-			places[i] = image.Pt(at.X+int(math.Round(xs[i])), at.Y+int(math.Round(ys[i]*press)))
+			up := step * math.Round(float64(under[i])*cw*pileCard/step)
+			places[i] = image.Pt(at.X+int(math.Round(xs[i])), at.Y+int(math.Round(ys[i]*press-up)))
 		}
 		l.cards = append(l.cards, places)
 	}
@@ -116,13 +140,14 @@ func (l *Layout) Bounds(stack int) image.Rectangle {
 }
 
 // Hit returns what is at a point: a stack and the index of the card in it,
-// or -1 for the place of a stack without cards.
+// or -1 for the place of a stack without cards. A pile is found as its top
+// card, also at the edge of a card under it.
 func (l *Layout) Hit(p image.Point) (stack, index int, ok bool) {
 	for stack := range l.stacks {
 		cards := l.cards[stack]
 		for index := len(cards) - 1; index >= 0; index-- {
 			if p.In(l.rect(cards[index])) {
-				return stack, index, true
+				return stack, l.tops[stack][index], true
 			}
 		}
 		if len(cards) == 0 && p.In(l.Stack(stack)) {

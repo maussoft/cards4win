@@ -27,12 +27,15 @@ func TestLayout(t *testing.T) {
 						t.Errorf("%s at %v: stacks %d and %d lie on each other", v.Name, size, i, j)
 					}
 				}
-				// Every card is found at its own left top corner, and the
-				// cards go down and to the right.
+				// Every card is found at its own left top corner. The
+				// cards go down and to the right, or a bit up in a pile.
 				for index := range s.Cards {
 					at := l.Card(i, index)
-					if index > 0 && (at.X < l.Card(i, index-1).X || at.Y < l.Card(i, index-1).Y) {
-						t.Fatalf("%s: card %d of stack %d lies before the one under it", v.Name, index, i)
+					if index > 0 {
+						under := l.Card(i, index-1)
+						if at.X < under.X || at.Y < under.Y && (at.X != under.X || under.Y-at.Y > max(2, l.CardW/20)) {
+							t.Fatalf("%s: card %d of stack %d lies before the one under it", v.Name, index, i)
+						}
 					}
 					if index == len(s.Cards)-1 {
 						if stack, found, ok := l.Hit(at.Add(image.Pt(l.CardW/2, l.CardH-2))); !ok || stack != i || found != index {
@@ -63,11 +66,18 @@ func TestFan(t *testing.T) {
 	if x(0) != x(1) || x(1) != x(2) || x(2) != x(3) || x(4) <= x(3) || x(5) <= x(4) {
 		t.Errorf("the waste: %d %d %d %d %d %d", x(0), x(1), x(2), x(3), x(4), x(5))
 	}
-	// The stock of Spider lies in a pile for every deal.
+	// The cards that are spread out lie as high as the pile under them.
+	if l.Card(1, 4).Y != l.Card(1, 3).Y || l.Card(1, 5).Y != l.Card(1, 3).Y {
+		t.Errorf("the waste: a pile at %d, cards at %d and %d", l.Card(1, 3).Y, l.Card(1, 4).Y, l.Card(1, 5).Y)
+	}
+	// The stock of Spider lies in a pile for every deal, all as high.
 	g = solitaire.New(solitaire.Find("spider-4"), 1)
 	l = New(g, 1000, 700)
-	if l.Card(0, 0) != l.Card(0, 9) || l.Card(0, 10).X <= l.Card(0, 9).X || l.Card(0, 49).X-l.Card(0, 0).X > l.CardW {
+	if l.Card(0, 0).X != l.Card(0, 9).X || l.Card(0, 10).X <= l.Card(0, 9).X || l.Card(0, 49).X-l.Card(0, 0).X > l.CardW {
 		t.Errorf("the stock: %v %v %v", l.Card(0, 9), l.Card(0, 10), l.Card(0, 49))
+	}
+	if l.Card(0, 9).Y >= l.Card(0, 0).Y || l.Card(0, 10).Y != l.Card(0, 0).Y || l.Card(0, 49).Y != l.Card(0, 9).Y {
+		t.Errorf("the piles of the stock: %v %v %v %v", l.Card(0, 0), l.Card(0, 9), l.Card(0, 10), l.Card(0, 49))
 	}
 	// A long column is pressed together to stay on the table.
 	for range 5 {
@@ -77,6 +87,48 @@ func TestFan(t *testing.T) {
 	column := g.Of(solitaire.Spider)[0]
 	if b := l.Bounds(column); b.Max.Y > 420 {
 		t.Errorf("a column of %d cards ends at %d", len(g.Stacks[column].Cards), b.Max.Y)
+	}
+}
+
+func TestPile(t *testing.T) {
+	// The stock is a pile with a height: no card lies lower than the one
+	// under it, and the top card lies higher than the first.
+	g := solitaire.New(solitaire.Find("klondike-1"), 1)
+	for _, size := range []image.Point{{1000, 700}, {400, 300}, {2600, 1800}} {
+		l := New(g, size.X, size.Y)
+		n := len(g.Stacks[0].Cards)
+		first, top := l.Card(0, 0), l.Card(0, n-1)
+		if first != l.Stack(0).Min || top.X != first.X || top.Y >= first.Y || first.Y-top.Y > l.CardH/8 {
+			t.Errorf("at %v: a stock of %d cards from %v to %v, with cards of %d high", size, n, first, top, l.CardH)
+		}
+		for i := 1; i < n; i++ {
+			if rise := l.Card(0, i-1).Y - l.Card(0, i).Y; rise != 0 && rise < 2 {
+				t.Errorf("at %v: card %d lies %d higher", size, i, rise)
+			}
+		}
+		// The edge of a card under it is the pile: the top card is found.
+		if stack, index, ok := l.Hit(first.Add(image.Pt(l.CardW/2, l.CardH-1))); !ok || stack != 0 || index != n-1 {
+			t.Errorf("at %v: card %d of stack %d at the edge of the stock", size, index, stack)
+		}
+	}
+	// A card that leaves does not move the cards under it.
+	l := New(g, 1000, 700)
+	n := len(g.Stacks[0].Cards)
+	under := l.Card(0, n-2)
+	g.Do(solitaire.Move{Action: solitaire.Click, Stack: 0})
+	l = New(g, 1000, 700)
+	if l.Card(0, n-2) != under {
+		t.Errorf("the card under the top went from %v to %v", under, l.Card(0, n-2))
+	}
+	// One card is no pile, and the cards of a column lie on the table.
+	if l.Card(1, 0) != l.Stack(1).Min {
+		t.Errorf("a card at %v on a place at %v", l.Card(1, 0), l.Stack(1).Min)
+	}
+	column := g.Of(solitaire.King)[6]
+	for i := 1; i < len(g.Stacks[column].Cards); i++ {
+		if l.Card(column, i).Y <= l.Card(column, i-1).Y {
+			t.Errorf("card %d of a column lies at %d, on one at %d", i, l.Card(column, i).Y, l.Card(column, i-1).Y)
+		}
 	}
 }
 
