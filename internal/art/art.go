@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"math"
 
 	"github.com/srwiley/oksvg"
 	"github.com/srwiley/rasterx"
@@ -126,7 +127,7 @@ type Slot int
 const (
 	SlotPlain Slot = iota // a place for any card
 	SlotAce               // where the cards are collected: a ring
-	SlotDeck              // the stock when it has run out: a circle to deal again
+	SlotDeck              // the stock when it has run out: an arrow around, to deal again
 	SlotDone              // the stock when nothing can be dealt again
 )
 
@@ -148,17 +149,35 @@ func Place(slot Slot, w, h int) *image.RGBA {
 	outline(d, w, h, pen, pen/2, line)
 
 	cx, cy, ring := fw/2, fh/2, fw*0.26
+	d.SetStroke(fixed.Int26_6(pen*1.5*64), 0, rasterx.RoundCap, rasterx.RoundCap, nil, rasterx.Round, nil, 0)
+	d.SetColor(line)
 	switch slot {
-	case SlotAce, SlotDeck:
-		d.SetStroke(fixed.Int26_6(pen*1.5*64), 0, nil, nil, nil, rasterx.Round, nil, 0)
-		d.SetColor(line)
+	case SlotAce:
 		rasterx.AddCircle(cx, cy, ring, d)
-		d.Draw()
-		d.Clear()
+	case SlotDeck:
+		// An arrow that goes around, which says "again". The angles are in
+		// degrees, clockwise from 3 o'clock: the line runs from arcFrom to
+		// just inside the head, which lies between headBase and headTip.
+		const arcFrom, headBase, headTip = -8, -88, -48
+		on := func(angle, r float64) (x, y float64) {
+			sin, cos := math.Sincos(angle * math.Pi / 180)
+			return cx + r*cos, cy + r*sin
+		}
+		x, y := on(arcFrom, ring)
+		ex, ey := on(headBase+10, ring)
+		d.Start(rasterx.ToFixedP(x, y))
+		rasterx.AddArc([]float64{ring, ring, 0, 1, 1, ex, ey}, cx, cy, x, y, d)
+		d.Stop(false)
+		// The head is filled together with the line: they are see-through,
+		// and drawn apart the line would show through the head.
+		half := ring * 0.36
+		f := &d.Filler
+		f.Start(rasterx.ToFixedP(on(headBase, ring-half)))
+		f.Line(rasterx.ToFixedP(on(headBase, ring+half)))
+		f.Line(rasterx.ToFixedP(on(headTip, ring)))
+		f.Stop(true)
 	case SlotDone:
 		// A cross: there is nothing more to deal.
-		d.SetStroke(fixed.Int26_6(pen*1.5*64), 0, rasterx.RoundCap, rasterx.RoundCap, nil, rasterx.Round, nil, 0)
-		d.SetColor(line)
 		a := ring * 0.7
 		d.Start(rasterx.ToFixedP(cx-a, cy-a))
 		d.Line(rasterx.ToFixedP(cx+a, cy+a))
@@ -166,21 +185,9 @@ func Place(slot Slot, w, h int) *image.RGBA {
 		d.Start(rasterx.ToFixedP(cx+a, cy-a))
 		d.Line(rasterx.ToFixedP(cx-a, cy+a))
 		d.Stop(false)
-		d.Draw()
-		d.Clear()
 	}
-	if slot == SlotDeck {
-		// The head of an arrow on the circle, which turns it into "again".
-		a := ring * 0.42
-		f := &d.Filler
-		f.SetColor(line)
-		f.Start(rasterx.ToFixedP(cx-a*0.2, cy-ring-a))
-		f.Line(rasterx.ToFixedP(cx+a, cy-ring))
-		f.Line(rasterx.ToFixedP(cx-a*0.2, cy-ring+a))
-		f.Stop(true)
-		f.Draw()
-		f.Clear()
-	}
+	d.Draw()
+	d.Clear()
 	return img
 }
 
