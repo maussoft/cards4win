@@ -1,0 +1,229 @@
+# cards4win
+
+The card games of Windows, without ads, account or subscription: Solitaire,
+FreeCell and Spider in one small program. Written in Go with
+[Windigo](https://github.com/rodrigocfd/windigo).
+
+Solitaire, FreeCell and Spider came with Windows up to Windows 7. Windows 8
+replaced them with the Microsoft Solitaire Collection, which plays video ads,
+asks you to sign in with an Xbox account and sells a subscription to get rid
+of the ads. cards4win is a collection like that one without the extras: three
+games in one exe, a menu bar, and nothing else. There are no ads, no account,
+no daily challenges, no levels and no coins, and nothing is sent anywhere.
+
+![Solitaire in cards4win](screenshot1.png)
+
+## Features
+
+- Solitaire (Klondike) with one or three cards from the stock, FreeCell, and
+  Spider with one, two or four suits.
+- Drag cards with the mouse. A double click or a right click puts a card
+  away, and a click on the stock or the space bar deals.
+- Undo without a limit, back to the first card, and Restart Game to play the
+  same deal again.
+- Automatic moves, which can be turned off: FreeCell puts the cards away that
+  nothing can be built on any more, Solitaire finishes the game when all
+  cards are open, and a complete suit of Spider leaves the table.
+- Every deal has a number, from 1 to 1000000. Game, Select Game deals a number
+  again, so you can retry a game or give its number to someone else. The
+  numbers of FreeCell are those of the FreeCell of Windows: game 1 is the
+  same game there, and so is every other one.
+- A game that you leave is kept, one for each of the six games, also when you
+  close the window. It goes on where it was, with its time and its moves.
+- Statistics for each game: played, won, the row of games won, the best time
+  and the fewest moves.
+- The cards are drawn from SVG in the size of the window, so they are sharp
+  in a small window and on a large screen. There is a blue and a red back.
+- Cards glide to their place, and a game that is won ends with the cards
+  leaving the table. Both can be turned off (Options, Animations).
+- Follows the light and dark app mode of Windows.
+- Checks for a newer release on request (Help, Check for Updates) and installs
+  it, or opens the download page in a portable copy. Nothing is checked
+  automatically.
+
+Where it differs from the Solitaire Collection on purpose: there are no
+scores, only the time and the number of moves, no hints, no themes and no
+challenges. Hearts is not in it: that is a game against three others, which is
+another kind of program.
+
+## The games
+
+### Solitaire
+
+Seven columns that build down in turns of red and black, and four stacks that
+collect a suit from the ace up. An empty column takes a king. A click on the
+stock turns one card over, or three; when the stock is empty a click turns the
+waste over, as often as you like. A card can come back from the stacks at the
+top.
+
+### FreeCell
+
+All cards are open in eight columns, which build down in turns of red and
+black. Four cells hold one card each. One card moves at a time, but a run
+moves in one go when there are enough empty cells and columns to do it card by
+card. A double click puts a card away, or in a cell when it does not fit.
+
+![FreeCell in cards4win](screenshot2.png)
+
+### Spider
+
+Two decks in ten columns, which build down whatever the suit. Only a run of
+one suit moves in one go, and a run from the king down to the ace leaves the
+table. A click on the stock deals a card on every column, which needs a card
+in every column first. One suit is the easy game, four suits the hard one.
+
+![Spider in cards4win](screenshot3.png)
+
+## Keyboard
+
+| Key                 | Action                                    |
+| ------------------- | ----------------------------------------- |
+| F2 or Ctrl+N        | New Game                                  |
+| Ctrl+R              | Restart Game                              |
+| F3                  | Select Game                               |
+| Ctrl+Z or Backspace | Undo                                      |
+| Space               | Deal from the stock                       |
+| Ctrl+1, Ctrl+2      | Solitaire, draw one or draw three         |
+| Ctrl+3              | FreeCell                                  |
+| Ctrl+4 to Ctrl+6    | Spider with one, two or four suits        |
+| F4                  | Statistics                                |
+| Esc                 | Put the cards back that the mouse holds   |
+| F1                  | Help (this page)                          |
+
+## Install
+
+Download `cards4win-<version>-amd64.msi` from the
+[releases](https://github.com/mevdschee/cards4win/releases) and run it. It
+installs `cards4win.exe` in `%LOCALAPPDATA%\Programs\cards4win` and adds a
+"cards4win" shortcut to the Start menu. It installs for the current user only,
+so it does not need admin rights. Newer versions replace older ones. The
+installer is signed by Maussoft B.V., see "Code signing" below.
+
+After the install `cards4win` works in the Run box. The Solitaire Collection
+of Windows stays where it is.
+
+To use it without installing, download `cards4win-<version>-amd64.exe`
+instead and run it from anywhere. It is the same program the installer
+installs. For Windows on ARM there is `cards4win-<version>-arm64.exe`, a
+native build that is only available as a portable exe; the installer works
+there too, but runs the amd64 build emulated. The settings still go to
+`%APPDATA%\cards4win`, and Check for Updates opens the download page instead
+of installing.
+
+Each release has a `SHA256SUMS` file. To check a download, compare its hash
+with the one listed there, for example in PowerShell:
+
+    Get-FileHash cards4win-<version>-amd64.exe
+
+### Code signing
+
+The installer and the exes are signed with a Certum code signing certificate
+issued to Maussoft B.V. To check, right-click the file in Explorer, choose
+Properties and open the "Digital Signatures" tab. SmartScreen may still warn
+about a new release until enough people have downloaded it ("More info", "Run
+anyway"). Do not run a file that is not signed by Maussoft B.V. The source and
+the build script are in this repository, so you can also build the exe
+yourself.
+
+It runs on 64-bit Windows 10 and 11.
+
+## Data
+
+Settings (the game, the options, the card back, the window position and the
+game in progress of each of the six games) are in
+`%APPDATA%\cards4win\settings.json`, and the statistics in `statistics.json`
+next to it. A game is kept as its number and its moves, as one line of text.
+The only network access is the update check you start yourself.
+
+## Build (on Linux)
+
+Install the tools once:
+
+    sudo apt install jq wixl msitools wine
+    go install github.com/tc-hib/go-winres@latest
+
+The icon, manifest (visual styles, DPI awareness) and version info are compiled
+from `winres/` into `cmd/cards4win/rsrc_windows_<arch>.syso`, which is not
+committed. `run.sh` and `release.sh` generate it.
+
+    go test ./...
+    ./run.sh
+
+`run.sh` builds `cards4win.exe` and runs it with Wine. Wine has its own
+`%APPDATA%`, so the settings there are kept apart from a real install.
+`CARDS4WIN_THEME=dark ./run.sh` shows the dark colours. Wine draws the menu bar
+itself, always white, and has no dark menus.
+
+The games, the layout of the table and the drawing of the cards have no
+Windows in them, so their tests run anywhere. One of the tests wins a game of
+Solitaire, FreeCell and Spider from the first card to the last, and another
+deals games 1 and 617 of FreeCell and compares them with the deals of Windows.
+To look at the cards or at a table without Windows:
+
+    go run ./tools/preview cards cards.png
+    go run ./tools/preview table table.png "freecell_1:"
+
+The cards are the SVG files in `internal/art/svg`, named by suit and rank
+(`hearts-12.svg` is the queen of hearts) and built into the exe. They are
+drawn in the size that is needed while the program runs.
+
+The icon is `winres/icon.svg`. After changing it, run `go run ./tools/genicon`
+(needs Inkscape) to render the PNG files next to it.
+
+## Release
+
+    ./release.sh          # 0.1.0 -> 0.1.1 (build, the default)
+    ./release.sh minor    # 0.1.1 -> 0.2.0
+    ./release.sh major    # 0.2.0 -> 1.0.0
+    ./release.sh msi      # only build the MSI of the current version
+
+`release.sh` needs a clean working tree. It raises the version in
+`winres/winres.json` (`file_version`, as `major.minor.build.revision`; the
+revision goes up on every release), runs the tests, builds
+`dist/cards4win-<version>-amd64.msi`, the portable
+`dist/cards4win-<version>-amd64.exe` and `dist/cards4win-<version>-arm64.exe`
+and `dist/SHA256SUMS`, commits and pushes the version bump and creates the
+GitHub release with those four files. wixl cannot build an arm64 MSI, so arm64
+is only a portable exe. Besides the build tools above it needs the GitHub CLI
+(`gh`). The installer is defined in `installer/cards4win.wxs`. `release.sh`
+signs the exes and the MSI with
+[ssctl](https://github.com/mevdschee/simplysign-go) and the Certum certificate
+in SimplySign; run `ssctl login` first and log in with a token from the
+SimplySign mobile app. SimplySign Desktop is not needed.
+
+## Layout
+
+- `internal/solitaire`: the games. A game is a list of stacks, each with a
+  place on the table and a rule for the cards it takes, and a few functions
+  that tell what a click does and which moves the game makes itself.
+  `klondike.go`, `freecell.go` and `spider.go` are no more than that. A game
+  is its number and its moves: undo plays the moves again without the last
+  one. No user interface, tested on any platform.
+- `internal/table`: where the stacks and the cards lie in a window of a size,
+  which card is under the mouse and which stack cards are dropped on.
+- `internal/art`: the cards, drawn from SVG in any size.
+- `internal/ui`: the window. `board.go` is the table with the cards, the
+  mouse and the animations, `party.go` the end of a game that is won,
+  `app.go` the menus and the commands, `dialogs.go` Select Game and
+  Statistics, `theme.go` light and dark.
+- `internal/stats`, `internal/config`, `internal/update`: the statistics, the
+  settings and the update check.
+
+## Credits
+
+The cards are the [Public Domain and CC0 Playing
+Cards](https://github.com/AustinGabriel/Public-Domain-and-CC0-Playing-Cards)
+of Austin Gabriel, which are in the public domain (CC0); the licence is in
+`internal/art/svg`. The files have other names here, and the jokers are left
+out.
+
+The games are built the way
+[acecardgames-typescript](https://github.com/mevdschee/acecardgames-typescript)
+builds them, a solitaire engine in which a game is put together from kinds of
+stacks. A number deals the same game in both. The cards are shuffled as the
+FreeCell of Windows shuffles them, which is how the numbers of FreeCell come
+to be the same.
+
+The SVG files are drawn with [oksvg](https://github.com/srwiley/oksvg) and
+[rasterx](https://github.com/srwiley/rasterx) of Steven R Wiley (BSD
+3-Clause).

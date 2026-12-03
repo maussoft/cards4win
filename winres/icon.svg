@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!--
+    The cards4win icon: three playing cards in the colours of the note4win
+    icon, drawn from scratch. A light blue card and an amber card lie face
+    down, and on them a white card with a dark blue spade and two index
+    marks. No backdrop. The cards sit on a 16 unit grid, so they stay
+    readable at 16 px (one grid unit is one pixel there). Rendered to PNG by
+    tools/genicon.
+  -->
+  <defs>
+    <linearGradient id="back" gradientUnits="userSpaceOnUse" x1="32" y1="16" x2="160" y2="176">
+      <stop offset="0" stop-color="#8AD4FB"/>
+      <stop offset="1" stop-color="#3FA3EA"/>
+    </linearGradient>
+  </defs>
+
+  <!-- the two cards that lie face down -->
+  <rect x="32" y="16" width="128" height="160" rx="24" fill="url(#back)"/>
+  <rect x="96" y="80" width="128" height="160" rx="24" fill="#F29A0C"/>
+
+  <!-- the open card, its spade and its index marks -->
+  <rect x="64" y="48" width="128" height="160" rx="24" fill="#F4F7FA"/>
+  <path fill="#0B4F9E" d="M128 80 C114 102 88 116 88 140 C88 155 99 164 111 164
+    C117 164 122 161 125 157 L119 180 L137 180 L131 157 C134 161 139 164 145 164
+    C157 164 168 155 168 140 C168 116 142 102 128 80 Z"/>
+  <rect x="80" y="64" width="16" height="16" rx="8" fill="#0B4F9E"/>
+  <rect x="160" y="176" width="16" height="16" rx="8" fill="#0B4F9E"/>
+</svg>
