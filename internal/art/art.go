@@ -156,25 +156,32 @@ func Place(slot Slot, w, h int) *image.RGBA {
 		rasterx.AddCircle(cx, cy, ring, d)
 	case SlotDeck:
 		// An arrow that goes around, which says "again". The angles are in
-		// degrees, clockwise from 3 o'clock: the line runs from arcFrom to
-		// just inside the head, which lies between headBase and headTip.
-		const arcFrom, headBase, headTip = -8, -88, -48
-		on := func(angle, r float64) (x, y float64) {
+		// degrees, clockwise from 3 o'clock.
+		const arcFrom, arcTo = -3, -45
+		on := func(angle float64) (x, y float64) {
 			sin, cos := math.Sincos(angle * math.Pi / 180)
-			return cx + r*cos, cy + r*sin
+			return cx + ring*cos, cy + ring*sin
 		}
-		x, y := on(arcFrom, ring)
-		ex, ey := on(headBase+10, ring)
+		// The line ends a little inside the head.
+		x, y := on(arcFrom)
+		ex, ey := on(arcTo + 6)
 		d.Start(rasterx.ToFixedP(x, y))
 		rasterx.AddArc([]float64{ring, ring, 0, 1, 1, ex, ey}, cx, cy, x, y, d)
 		d.Stop(false)
-		// The head is filled together with the line: they are see-through,
-		// and drawn apart the line would show through the head.
-		half := ring * 0.36
+		// The head is half a square, cut from corner to corner. The line
+		// comes in at the middle of the long side, square to it, and the
+		// point lies straight ahead. At this angle and size the short sides
+		// are level and upright, in the corner of the square around the
+		// circle. The head is filled together with the line: they are
+		// see-through, and drawn apart the line would show through the
+		// head.
+		head := ring * (math.Sqrt2 - 1)
+		sin, cos := math.Sincos(arcTo * math.Pi / 180)
+		x, y = on(arcTo)
 		f := &d.Filler
-		f.Start(rasterx.ToFixedP(on(headBase, ring-half)))
-		f.Line(rasterx.ToFixedP(on(headBase, ring+half)))
-		f.Line(rasterx.ToFixedP(on(headTip, ring)))
+		f.Start(rasterx.ToFixedP(x-head*cos, y-head*sin))
+		f.Line(rasterx.ToFixedP(x+head*cos, y+head*sin))
+		f.Line(rasterx.ToFixedP(x-head*sin, y+head*cos))
 		f.Stop(true)
 	case SlotDone:
 		// A cross: there is nothing more to deal.
