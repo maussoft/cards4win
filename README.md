@@ -63,16 +63,12 @@ black. Four cells hold one card each. One card moves at a time, but a run
 moves in one go when there are enough empty cells and columns to do it card by
 card. A double click puts a card away, or in a cell when it does not fit.
 
-![FreeCell in cards4win](screenshot2.png)
-
 ### Spider
 
 Two decks in ten columns, which build down whatever the suit. Only a run of
 one suit moves in one go, and a run from the king down to the ace leaves the
 table. A click on the stock deals a card on every column, which needs a card
 in every column first. One suit is the easy game, four suits the hard one.
-
-![Spider in cards4win](screenshot3.png)
 
 ## Keyboard
 
