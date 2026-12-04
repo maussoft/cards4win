@@ -11,7 +11,7 @@ of the ads. cards4win is a collection like that one without the extras: three
 games in one exe, a menu bar, and nothing else. There are no ads, no account,
 no daily challenges, no levels and no coins, and nothing is sent anywhere.
 
-![Solitaire in cards4win](screenshot1.png)
+![Solitaire in cards4win](screenshot.png)
 
 ## Features
 
