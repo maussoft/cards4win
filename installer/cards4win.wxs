@@ -7,7 +7,7 @@
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <Product Id="*" Name="cards4win" Language="1033" Version="$(var.Version)"
-           Manufacturer="Maurits van der Schee" UpgradeCode="61FFB920-472E-43B8-8212-2CA41733EF8C">
+           Manufacturer="Maussoft B.V." UpgradeCode="61FFB920-472E-43B8-8212-2CA41733EF8C">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser"
              Description="cards4win $(var.Version)" Comments="Solitaire, FreeCell and Spider for Windows"/>
     <Media Id="1" Cabinet="cards4win.cab" EmbedCab="yes"/>
