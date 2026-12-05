@@ -8,7 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/mevdschee/cards4win/internal/config"
+	"github.com/maussoft/cards4win/internal/config"
 )
 
 const file = "statistics.json"

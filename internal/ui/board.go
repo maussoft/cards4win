@@ -13,9 +13,9 @@ import (
 	"sort"
 	"time"
 
-	"github.com/mevdschee/cards4win/internal/art"
-	"github.com/mevdschee/cards4win/internal/solitaire"
-	"github.com/mevdschee/cards4win/internal/table"
+	"github.com/maussoft/cards4win/internal/art"
+	"github.com/maussoft/cards4win/internal/solitaire"
+	"github.com/maussoft/cards4win/internal/table"
 	"github.com/rodrigocfd/windigo/co"
 	"github.com/rodrigocfd/windigo/ui"
 	"github.com/rodrigocfd/windigo/win"

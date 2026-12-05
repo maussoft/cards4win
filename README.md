@@ -89,7 +89,7 @@ in every column first. One suit is the easy game, four suits the hard one.
 ## Install
 
 Download `cards4win-<version>-amd64.msi` from the
-[releases](https://github.com/mevdschee/cards4win/releases) and run it. It
+[releases](https://github.com/maussoft/cards4win/releases) and run it. It
 installs `cards4win.exe` in `%LOCALAPPDATA%\Programs\cards4win` and adds a
 "cards4win" shortcut to the Start menu. It installs for the current user only,
 so it does not need admin rights. Newer versions replace older ones. The

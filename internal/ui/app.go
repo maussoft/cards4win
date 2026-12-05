@@ -8,10 +8,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mevdschee/cards4win/internal/art"
-	"github.com/mevdschee/cards4win/internal/config"
-	"github.com/mevdschee/cards4win/internal/solitaire"
-	"github.com/mevdschee/cards4win/internal/stats"
+	"github.com/maussoft/cards4win/internal/art"
+	"github.com/maussoft/cards4win/internal/config"
+	"github.com/maussoft/cards4win/internal/solitaire"
+	"github.com/maussoft/cards4win/internal/stats"
 	"github.com/rodrigocfd/windigo/co"
 	"github.com/rodrigocfd/windigo/ui"
 	"github.com/rodrigocfd/windigo/win"
@@ -19,8 +19,8 @@ import (
 
 const (
 	appName = "cards4win"
-	repoURL = "https://github.com/mevdschee/cards4win"
-	author  = "Maurits van der Schee"
+	repoURL = "https://github.com/maussoft/cards4win"
+	author  = "Maussoft B.V."
 	iconId  = 1 // RT_GROUP_ICON "#1" in winres/winres.json
 )
 

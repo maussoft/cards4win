@@ -4,7 +4,7 @@ import (
 	"image"
 	"testing"
 
-	"github.com/mevdschee/cards4win/internal/solitaire"
+	"github.com/maussoft/cards4win/internal/solitaire"
 )
 
 func TestLayout(t *testing.T) {

@@ -1,4 +1,4 @@
-module github.com/mevdschee/cards4win
+module github.com/maussoft/cards4win
 
 go 1.27.3
 

@@ -16,7 +16,7 @@
 
     <Icon Id="cards4win.ico" SourceFile="$(var.IconPath)"/>
     <Property Id="ARPPRODUCTICON" Value="cards4win.ico"/>
-    <Property Id="ARPURLINFOABOUT" Value="https://github.com/mevdschee/cards4win"/>
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/maussoft/cards4win"/>
 
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="LocalAppDataFolder">

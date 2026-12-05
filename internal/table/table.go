@@ -8,8 +8,8 @@ import (
 	"image"
 	"math"
 
-	"github.com/mevdschee/cards4win/internal/art"
-	"github.com/mevdschee/cards4win/internal/solitaire"
+	"github.com/maussoft/cards4win/internal/art"
+	"github.com/maussoft/cards4win/internal/solitaire"
 )
 
 // The room around and between the stacks, as a part of the width of a card.

@@ -18,9 +18,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/mevdschee/cards4win/internal/art"
-	"github.com/mevdschee/cards4win/internal/solitaire"
-	"github.com/mevdschee/cards4win/internal/table"
+	"github.com/maussoft/cards4win/internal/art"
+	"github.com/maussoft/cards4win/internal/solitaire"
+	"github.com/maussoft/cards4win/internal/table"
 )
 
 var felt = color.RGBA{0x12, 0x6B, 0x3F, 0xFF}

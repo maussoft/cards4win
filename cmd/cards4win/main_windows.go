@@ -8,7 +8,7 @@ import (
 	"runtime"
 	"runtime/debug"
 
-	"github.com/mevdschee/cards4win/internal/ui"
+	"github.com/maussoft/cards4win/internal/ui"
 	wui "github.com/rodrigocfd/windigo/ui"
 )
 
