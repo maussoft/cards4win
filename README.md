@@ -131,6 +131,10 @@ game in progress of each of the six games) are in
 next to it. A game is kept as its number and its moves, as one line of text.
 The only network access is the update check you start yourself.
 
+cards4win keeps no log. When you record a problem in bugs4win, cards4win sends to
+it what you do and what it does, with pictures of its windows, until you stop the
+recording. What you type in password boxes is left out.
+
 ## Build (on Linux)
 
 Install the tools once:
