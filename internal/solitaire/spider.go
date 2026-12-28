@@ -14,9 +14,28 @@ func SpiderGame(suits int) *Variant {
 	names := map[int]string{1: "One Suit", 2: "Two Suits", 4: "Four Suits"}
 	deal := map[int][]Suit{1: {Spades}, 2: {Spades, Hearts}, 4: {Clubs, Diamonds, Hearts, Spades}}
 	return &Variant{
-		Name:  fmt.Sprintf("spider-%d", suits),
-		Title: "Spider, " + names[suits],
-		Decks: 2,
+		Name:    fmt.Sprintf("spider-%d", suits),
+		Title:   "Spider, " + names[suits],
+		Group:   "Spider",
+		Decks:   2,
+		Windows: true,
+		Rules: map[int]string{
+			1: `Spider is a game with two decks and one of the best known patience games. With one suit it is the easiest way to learn it.
+
+Build down from the king to the ace on the ten columns. A run from the king down to the ace leaves the table. All cards that are in order can be moved at once, to another column. Any card goes on an empty column.
+
+When you are stuck, click the stock in the upper left corner to deal an open card on every column. That needs a card on every column first.`,
+			2: `Spider with two suits is a game of skill that a good player wins now and then.
+
+Build down from the king to the ace on the ten columns. You can build down whatever the suit, but only cards of one suit that are in order move at once. A run of one suit from the king down to the ace leaves the table. Any card goes on an empty column.
+
+When you are stuck, click the stock in the upper left corner to deal an open card on every column. That needs a card on every column first.`,
+			4: `Spider with four suits is a hard game of skill, and the real test for Spider players.
+
+The rules are those of Spider with two suits, but with all four suits it is much harder to make the runs of one suit.
+
+Build down from the king to the ace on the ten columns. You can build down whatever the suit, but only cards of one suit that are in order move at once. A run of one suit from the king down to the ace leaves the table. Any card goes on an empty column. When you are stuck, click the stock in the upper left corner to deal an open card on every column. That needs a card on every column first.`,
+		}[suits],
 		layout: func() []*Stack {
 			deck := DeckStack(0, 0)
 			deck.ClosedX, deck.Bundle = 0.14, 10 // a pile for every deal

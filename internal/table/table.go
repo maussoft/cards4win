@@ -29,6 +29,9 @@ const (
 	// under it show.
 	pileCard = 1.0 / 200
 	pileStep = 1.0 / 60
+	// pileMax is the highest that a pile gets, so that a full stock stays
+	// on the table.
+	pileMax = 0.15
 )
 
 // The smallest and the largest width of a card, in pixels.
@@ -109,7 +112,7 @@ func New(g *solitaire.Game, w, h int) *Layout {
 		}
 		places := make([]image.Point, len(s.Cards))
 		for i := range places {
-			up := step * math.Round(float64(under[i])*cw*pileCard/step)
+			up := step * math.Round(min(float64(under[i])*pileCard, pileMax)*cw/step)
 			places[i] = image.Pt(at.X+int(math.Round(xs[i])), at.Y+int(math.Round(ys[i]*press-up)))
 		}
 		l.cards = append(l.cards, places)

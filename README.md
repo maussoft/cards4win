@@ -7,44 +7,64 @@ FreeCell and Spider in one small program. Written in Go with
 Solitaire, FreeCell and Spider came with Windows up to Windows 7. Windows 8
 replaced them with the Microsoft Solitaire Collection, which plays video ads,
 asks you to sign in with an Xbox account and sells a subscription to get rid
-of the ads. cards4win is a collection like that one without the extras: three
-games in one exe, a menu bar, and nothing else. There are no ads, no account,
-no daily challenges, no levels and no coins, and nothing is sent anywhere.
+of the ads. cards4win is a collection like that one without the extras: the
+games of Windows and seven more from
+[AceCardGames](https://github.com/maussoft/acecardgames) in one exe, with a
+menu bar. There are no ads, no account, no levels and no coins, and nothing is
+sent anywhere.
 
 ![Solitaire in cards4win](screenshot.png)
 
 ## Features
 
-- Solitaire (Klondike) with one or three cards from the stock, FreeCell, and
-  Spider with one, two or four suits.
+- 13 games: Solitaire (Klondike) with one or three cards from the stock, Pas
+  Seul, Yukon, FreeCell, Eight Off, Baker's Dozen, Fortress, Spider with one,
+  two or four suits, Carpet and Golf. The Game menu has them by family.
 - Drag cards with the mouse. A double click or a right click puts a card
   away, and a click on the stock or the space bar deals.
-- Undo without a limit, back to the first card, and Restart Game to play the
-  same deal again.
-- Automatic moves, which can be turned off: FreeCell puts the cards away that
-  nothing can be built on any more, Solitaire finishes the game when all
-  cards are open, and a complete suit of Spider leaves the table.
+- Undo and redo without a limit, back to the first card, and Restart Game to
+  play the same deal again.
+- A hint (H) shows a move that you could make, and the next one when you ask
+  again. The demo plays the game for you; a game that the demo played in does
+  not count as won.
+- Pause (P) hides the cards and stops the clock.
+- Automatic moves: off, when safe (a card goes up when no card can need it
+  any more, and a game in which all cards are open finishes itself), or
+  always (every card that can go up). F7 turns them on and off. A complete
+  suit of Spider always leaves the table.
+- Closed cards turn over by themselves, or with a click when Options, Turn
+  Cards Automatically is off.
 - Every deal has a number, from 1 to 1000000. Game, Select Game deals a number
   again, so you can retry a game or give its number to someone else. The
   numbers of FreeCell are those of the FreeCell of Windows: game 1 is the
-  same game there, and so is every other one.
-- A game that you leave is kept, one for each of the six games, also when you
-  close the window. It goes on where it was, with its time and its moves.
+  same game there, and so is every other one. Every number deals the same
+  game as on acecardgames.com.
+- Solitaire of the Day: one game for every day, the same for everybody and the
+  same as on acecardgames.com, in a calendar that shows the days you played and
+  won.
+- A game that you leave is kept, one for each game, also when you close the
+  window. It goes on where it was, with its time and its moves.
+- Four players, each with their own games and statistics (Options, Player).
 - Statistics for each game: played, won, the row of games won, the best time
   and the fewest moves.
 - The cards are drawn from SVG in the size of the window, so they are sharp
   in a small window and on a large screen. There is a blue and a red back.
 - Cards glide to their place, and a game that is won ends with the cards
-  leaving the table. Both can be turned off (Options, Animations).
+  leaving the table. Both can be turned off (Options, Card Animations and
+  Winning Animation). Short sounds, made by the program itself, can be turned
+  off as well.
+- Full screen (F11), and the status line can be hidden.
+- Help, Rules tells how the game on the table is played, and Help, Keys lists
+  the keys.
 - Follows the light and dark app mode of Windows.
 - Checks for a newer release on request (Help, Check for Updates) and installs
   it, or opens the download page in a portable copy. Nothing is checked
   automatically.
 
 Where it differs from the Solitaire Collection on purpose: there are no
-scores, only the time and the number of moves, no hints, no themes and no
-challenges. Hearts is not in it: that is a game against three others, which is
-another kind of program.
+scores, only the time and the number of moves, no themes and no challenges.
+Hearts is not in it: that is a game against three others, which is another
+kind of program.
 
 ## The games
 
@@ -56,6 +76,17 @@ stock turns one card over, or three; when the stock is empty a click turns the
 waste over, as often as you like. A card can come back from the stacks at the
 top.
 
+### Pas Seul
+
+Solitaire with one pass through the stock, one card at a time, and six
+columns. Any card goes on an empty column.
+
+### Yukon
+
+Looks like Solitaire, but all cards are dealt at the start and there is no
+stock. Any open card can move to another column with all cards on it, also
+when those are not in order. An empty column takes a king.
+
 ### FreeCell
 
 All cards are open in eight columns, which build down in turns of red and
@@ -63,12 +94,39 @@ black. Four cells hold one card each. One card moves at a time, but a run
 moves in one go when there are enough empty cells and columns to do it card by
 card. A double click puts a card away, or in a cell when it does not fit.
 
+### Eight Off
+
+Like FreeCell, but the columns build down in suit and there are eight cells.
+
+### Baker's Dozen
+
+All cards are open in thirteen columns, which build down whatever the suit.
+Only the top card moves, and nothing goes on an empty column.
+
+### Fortress
+
+All cards are open in ten columns, which build up or down whatever the suit.
+Only the top card moves, and an empty column takes a king.
+
 ### Spider
 
 Two decks in ten columns, which build down whatever the suit. Only a run of
 one suit moves in one go, and a run from the king down to the ace leaves the
 table. A click on the stock deals a card on every column, which needs a card
 in every column first. One suit is the easy game, four suits the hard one.
+
+### Carpet
+
+The aces start on the stacks at the top, and the other cards go up on them.
+The stock deals one card at a time to the waste, and a card from the waste can
+go up or into one of the twenty cells of the carpet. There is no redeal.
+
+### Golf
+
+All cards go to the pile next to the stock, one higher or one lower than its
+top card, whatever the suit. Only the top cards of the columns move, and
+nothing is built on them. A click on the stock turns a card over when you are
+stuck. There is no redeal.
 
 ## Keyboard
 
@@ -78,13 +136,18 @@ in every column first. One suit is the easy game, four suits the hard one.
 | Ctrl+R              | Restart Game                              |
 | F3                  | Select Game                               |
 | Ctrl+Z or Backspace | Undo                                      |
-| Space               | Deal from the stock                       |
+| Ctrl+Y              | Redo                                      |
+| H                   | Hint, again for the next one              |
+| P                   | Pause                                     |
+| Space or D          | Deal from the stock                       |
 | Ctrl+1, Ctrl+2      | Solitaire, draw one or draw three         |
 | Ctrl+3              | FreeCell                                  |
 | Ctrl+4 to Ctrl+6    | Spider with one, two or four suits        |
 | F4                  | Statistics                                |
-| Esc                 | Put the cards back that the mouse holds   |
-| F1                  | Help (this page)                          |
+| F7                  | Automatic moves on or off                 |
+| F11                 | Full screen                               |
+| Esc                 | Let go of the cards, or leave full screen |
+| F1                  | Keys                                      |
 
 ## Install
 
@@ -125,10 +188,11 @@ It runs on 64-bit Windows 10 and 11.
 
 ## Data
 
-Settings (the game, the options, the card back, the window position and the
-game in progress of each of the six games) are in
+Settings (the game, the options, the card back, the window position, the
+game in progress of each game and the days of the Solitaire of the Day) are in
 `%APPDATA%\cards4win\settings.json`, and the statistics in `statistics.json`
-next to it. A game is kept as its number and its moves, as one line of text.
+next to it. Players 2 to 4 have their statistics in `statistics-2.json` to
+`statistics-4.json`. A game is kept as its number and its moves, as one line of text.
 The only network access is the update check you start yourself.
 
 cards4win keeps no log. When you record a problem in bugs4win, cards4win sends to

@@ -4,26 +4,43 @@ package config
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 )
 
 // Saved is a game that was left, to go on with later.
 type Saved struct {
-	Game    string `json:"game"`    // the game as text: variant, number and moves
-	Seconds int    `json:"seconds"` // how long it was played
-	Counted bool   `json:"counted"` // it is in the statistics as a game played
+	Game    string `json:"game"`            // the game as text: variant, number and moves
+	Seconds int    `json:"seconds"`         // how long it was played
+	Counted bool   `json:"counted"`         // it is in the statistics as a game played
+	Daily   string `json:"daily,omitempty"` // the day, like "2026-12-28", of a Solitaire of the Day
+	Demo    bool   `json:"demo,omitempty"`  // the demo played in it: it does not count as won
 }
+
+// Players is how many players there are, each with their own games and
+// statistics.
+const Players = 4
 
 // Settings is everything that is remembered between runs.
 type Settings struct {
-	Variant   string `json:"variant"`   // the game that is played, like "klondike-3"
-	AutoMoves bool   `json:"autoMoves"` // the game makes the moves that are never a mistake
-	Animate   bool   `json:"animations"`
-	Back      string `json:"cardBack"` // "blue" or "red"
+	Variant    string `json:"variant"`    // the game that is played, like "klondike-3"
+	AutoMoves  bool   `json:"autoMoves"`  // the game puts cards up by itself
+	AutoAlways bool   `json:"autoAlways"` // every card that can go up, not only those that no card needs
+	TurnByHand bool   `json:"turnByHand"` // closed cards are turned over by a click, not by the game
+	Animate    bool   `json:"animations"` // cards glide to their place
+	Party      bool   `json:"winningAnimation"`
+	Sound      bool   `json:"sounds"`
+	StatusBar  bool   `json:"statusBar"`
+	Confirm    bool   `json:"confirm"`  // ask before Restart Game and Exit
+	Back       string `json:"cardBack"` // "blue" or "red"
+	Player     int    `json:"player"`   // 1 to Players
 
-	// Games holds the game that was left of every variant.
+	// Games holds the game that was left of every variant, by GameKey.
 	Games map[string]Saved `json:"games"`
+	// Daily holds what became of the Solitaire of the Day, by DailyKey:
+	// "played" or "won".
+	Daily map[string]string `json:"daily"`
 
 	// The window, in pixels; without Placed it is where Windows puts it.
 	X         int  `json:"x"`
@@ -36,8 +53,21 @@ type Settings struct {
 
 // Default returns the settings of a first run.
 func Default() *Settings {
-	return &Settings{Variant: "klondike-1", AutoMoves: true, Animate: true, Back: "blue", Games: map[string]Saved{}}
+	return &Settings{Variant: "klondike-1", AutoMoves: true, Animate: true, Party: true, Sound: true, StatusBar: true,
+		Confirm: true, Back: "blue", Player: 1, Games: map[string]Saved{}, Daily: map[string]string{}}
 }
+
+// GameKey is the key in Games of the game of a variant that the player
+// left. The first player has the games of the versions without players.
+func (s *Settings) GameKey(variant string) string {
+	if s.Player <= 1 {
+		return variant
+	}
+	return fmt.Sprintf("%s/%d", variant, s.Player)
+}
+
+// DailyKey is the key in Daily of a day of the player.
+func (s *Settings) DailyKey(day string) string { return fmt.Sprintf("%d/%s", s.Player, day) }
 
 // Dir returns the folder of the settings file.
 func Dir() (string, error) {
@@ -67,6 +97,12 @@ func Load(dir string) *Settings {
 	}
 	if s.Games == nil {
 		s.Games = d.Games
+	}
+	if s.Daily == nil {
+		s.Daily = d.Daily
+	}
+	if s.Player < 1 || s.Player > Players {
+		s.Player = d.Player
 	}
 	if s.Width < 0 || s.Height < 0 {
 		s.Width, s.Height = 0, 0

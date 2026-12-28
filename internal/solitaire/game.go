@@ -35,7 +35,16 @@ type Move struct {
 type Variant struct {
 	Name  string // as in a saved game, like "klondike-3"
 	Title string // as in the menu
+	Group string // the family of games that it is in the menu with
 	Decks int    // of 52 cards
+	// Windows tells that the game came with Windows: it has a key of its
+	// own in the menu.
+	Windows bool
+	// Redeal tells that a click on the empty stock turns the waste over.
+	Redeal bool
+	// Rules tells how the game is played, in a few paragraphs of plain
+	// text, for Help, Rules.
+	Rules string
 
 	// layout returns the stacks, empty.
 	layout func() []*Stack
@@ -47,18 +56,25 @@ type Variant struct {
 	// click and doubleClick do a click on a stack, and tell whether
 	// anything changed.
 	click, doubleClick func(g *Game, stack int) bool
-	// auto returns a move that is safe to make for the player.
-	auto func(g *Game) (Move, bool)
+	// safe tells whether a card may go up by itself when the automatic
+	// moves are made when safe. Nil is the rule of most games: when no card
+	// of another suit can need it any more.
+	safe func(g *Game, c Card) bool
 	// refused tells why a click on a stack does nothing, or "".
 	refused func(g *Game, stack int) string
 }
 
 // Variants are the games, in the order of the menu.
 var Variants = []*Variant{
-	Klondike(1), Klondike(3),
-	FreeCell(),
+	Klondike(1), Klondike(3), PasSeul(), Yukon(),
+	FreeCell(), EightOffGame(),
+	BakersDozenGame(), FortressGame(),
 	SpiderGame(1), SpiderGame(2), SpiderGame(4),
+	Carpet(), GolfGame(),
 }
+
+// Groups are the families of games, in the order of the menu.
+var Groups = []string{"Solitaire", "FreeCell", "Open Games", "Spider", "More Games"}
 
 // Find returns the variant of a name, or nil.
 func Find(name string) *Variant {
@@ -77,13 +93,20 @@ type Game struct {
 	Moves   []Move
 	Won     bool
 	Stacks  []*Stack
+	// ByHand tells that a closed card on top of a stack stays closed until
+	// it is clicked. Otherwise the game turns it over.
+	ByHand bool
 
 	kinds map[Kind][]int
 }
 
 // New deals the game of a number.
-func New(v *Variant, number int) *Game {
-	g := &Game{Variant: v, Number: number, Stacks: v.layout(), kinds: map[Kind][]int{}}
+func New(v *Variant, number int) *Game { return Deal(v, number, false) }
+
+// Deal deals the game of a number, in which closed cards are turned over
+// by the player when byHand is set.
+func Deal(v *Variant, number int, byHand bool) *Game {
+	g := &Game{Variant: v, Number: number, Stacks: v.layout(), kinds: map[Kind][]int{}, ByHand: byHand}
 	for i, s := range g.Stacks {
 		g.kinds[s.Kind] = append(g.kinds[s.Kind], i)
 	}
@@ -94,8 +117,10 @@ func New(v *Variant, number int) *Game {
 
 // Replay deals the game of a number and makes moves in it. A move that
 // cannot be made ends it: the game is as far as the moves were good.
-func Replay(v *Variant, number int, moves []Move) *Game {
-	g := New(v, number)
+func Replay(v *Variant, number int, moves []Move) *Game { return replay(v, number, false, moves) }
+
+func replay(v *Variant, number int, byHand bool, moves []Move) *Game {
+	g := Deal(v, number, byHand)
 	for _, m := range moves {
 		if !g.Do(m) {
 			break
@@ -136,7 +161,7 @@ func (g *Game) Do(m Move) bool {
 	changed := false
 	switch m.Action {
 	case Click:
-		changed = g.stack(m.Stack) != nil && g.Variant.click != nil && g.Variant.click(g, m.Stack)
+		changed = g.turnOver(m.Stack) || g.stack(m.Stack) != nil && g.Variant.click != nil && g.Variant.click(g, m.Stack)
 	case DoubleClick:
 		changed = g.stack(m.Stack) != nil && g.Variant.doubleClick != nil && g.Variant.doubleClick(g, m.Stack)
 	case Drag:
@@ -166,6 +191,17 @@ func (g *Game) drag(source, amount, target int) bool {
 	return true
 }
 
+// turnOver turns the closed card on top of a stack over, in a game where
+// the player does that.
+func (g *Game) turnOver(stack int) bool {
+	s := g.stack(stack)
+	if !g.ByHand || s == nil || s.Kind == Deck || len(s.Cards) == 0 || s.Cards[len(s.Cards)-1].Open {
+		return false
+	}
+	s.Cards[len(s.Cards)-1].Open = true
+	return true
+}
+
 // putAway moves the top card of a stack to the first stack of a kind that
 // accepts it.
 func (g *Game) putAway(stack int, kind Kind) bool {
@@ -177,15 +213,112 @@ func (g *Game) putAway(stack int, kind Kind) bool {
 	return false
 }
 
-// Auto returns a move that the game can make for the player: one that is
-// never a mistake. The move has Auto set.
-func (g *Game) Auto() (Move, bool) {
-	if g.Won || g.Variant.auto == nil {
+// AutoMode tells which cards the game puts up by itself.
+type AutoMode int
+
+const (
+	AutoOff  AutoMode = iota // none
+	AutoSafe                 // the cards that no card can need any more
+	AutoAll                  // every card that can go up
+)
+
+// Auto returns a move that the game makes for the player: a card that goes
+// up to a stack that collects its suit. When safe, a game in which all
+// cards are open and the stock is empty is finished, when that wins it.
+// The move has Auto set.
+func (g *Game) Auto(mode AutoMode) (Move, bool) {
+	if g.Won || mode == AutoOff {
 		return Move{}, false
 	}
-	m, ok := g.Variant.auto(g)
-	m.Auto = true
-	return m, ok
+	safe := func(c Card) bool { return g.safe(c) }
+	if g.Variant.safe != nil {
+		safe = func(c Card) bool { return g.Variant.safe(g, c) }
+	}
+	if mode == AutoAll {
+		safe = nil
+	}
+	if m, ok := g.lowestUp(safe); ok {
+		return m, true
+	}
+	if mode == AutoSafe && g.open() {
+		c := g.clone()
+		for {
+			m, ok := c.lowestUp(nil)
+			if !ok || !c.Do(m) {
+				break
+			}
+		}
+		if c.Won {
+			return g.lowestUp(nil)
+		}
+	}
+	return Move{}, false
+}
+
+// safe tells whether no card of another suit can need a card any more: the
+// cards one lower of the other suits are up.
+func (g *Game) safe(c Card) bool {
+	if c.Rank <= 2 {
+		return true
+	}
+	up := map[Suit]int{}
+	for _, i := range g.Of(Ace) {
+		if top, ok := g.Stacks[i].Top(); ok {
+			up[top.Suit] = max(up[top.Suit], top.Rank)
+		}
+	}
+	for suit := Clubs; suit <= Spades; suit++ {
+		if suit != c.Suit && up[suit] < c.Rank-1 {
+			return false
+		}
+	}
+	return true
+}
+
+// open tells whether all cards are open and the stock is empty.
+func (g *Game) open() bool {
+	for _, s := range g.Stacks {
+		for _, c := range s.Cards {
+			if !c.Open || s.Kind == Deck {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// lowestUp returns the move that puts the lowest open top card of a stack
+// on a stack that collects its suit, if there is one that safe allows. A
+// nil safe allows every card.
+func (g *Game) lowestUp(safe func(Card) bool) (Move, bool) {
+	best := Move{Action: Drag, Amount: 1, Auto: true}
+	rank := 14
+	for i, s := range g.Stacks {
+		card, ok := s.Top()
+		if s.Foundation || s.Kind == Deck || !ok || card.Rank >= rank || safe != nil && !safe(card) {
+			continue
+		}
+		for _, ace := range g.Of(Ace) {
+			if g.CanMove(i, 1, ace) {
+				best.Source, best.Target, rank = i, ace, card.Rank
+				break
+			}
+		}
+	}
+	return best, rank < 14
+}
+
+// clone returns a copy of the game, that can change without changing it.
+func (g *Game) clone() *Game {
+	c := *g
+	c.Moves = append([]Move(nil), g.Moves...)
+	c.Stacks = make([]*Stack, len(g.Stacks))
+	for i, s := range g.Stacks {
+		copied := *s
+		copied.Cards = append([]Card(nil), s.Cards...)
+		c.Stacks[i] = &copied
+	}
+	return &c
 }
 
 // Refused tells why a click on a stack does nothing, or "" when there is
@@ -218,7 +351,7 @@ func (g *Game) Undo() *Game {
 	if n == 0 {
 		return nil
 	}
-	return Replay(g.Variant, g.Number, g.Moves[:n-1])
+	return replay(g.Variant, g.Number, g.ByHand, g.Moves[:n-1])
 }
 
 // Cards is the number of cards in the game.
@@ -230,10 +363,14 @@ const digits = "0123456789abcdefghijklmnopqrstuvwxyz"
 
 // String returns the game as a line of text: the variant, the number and
 // the moves, like "klondike-3_123456:c0,m165,d7". A move that the game made
-// itself has a capital.
+// itself has a capital. A game in which the player turns the cards over has
+// "/h" after the number.
 func (g *Game) String() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s_%d", g.Variant.Name, g.Number)
+	if g.ByHand {
+		b.WriteString("/h")
+	}
 	for i, m := range g.Moves {
 		b.WriteByte(":,"[min(i, 1)])
 		action := byte(m.Action)
@@ -263,9 +400,10 @@ func digit(v int) byte {
 func Parse(text string) (*Game, error) {
 	head, tail, _ := strings.Cut(text, ":")
 	name, number, ok := strings.Cut(head, "_")
+	number, flags, _ := strings.Cut(number, "/")
 	v := Find(name)
 	n, err := strconv.Atoi(number)
-	if !ok || v == nil || err != nil || n < 0 || n > MaxNumber {
+	if !ok || v == nil || err != nil || n < 0 || n > MaxNumber || flags != "" && flags != "h" {
 		return nil, fmt.Errorf("not a game: %q", head)
 	}
 	var moves []Move
@@ -295,13 +433,17 @@ func Parse(text string) (*Game, error) {
 		}
 		moves = append(moves, m)
 	}
-	return Replay(v, n, moves), nil
+	return replay(v, n, flags == "h", moves), nil
 }
 
 // ---- what variants share ----
 
-// openTops turns the top card of the stacks of a kind face up.
+// openTops turns the top card of the stacks of a kind face up, unless the
+// player does that.
 func (g *Game) openTops(kind Kind) {
+	if g.ByHand {
+		return
+	}
 	for _, i := range g.Of(kind) {
 		if s := g.Stacks[i]; len(s.Cards) > 0 {
 			s.Cards[len(s.Cards)-1].Open = true
@@ -327,4 +469,24 @@ func topRun(s *Stack, follows func(under, on Card) bool) int {
 		n++
 	}
 	return n
+}
+
+// fourSuits are the suits of a deck with all of them.
+var fourSuits = []Suit{Clubs, Diamonds, Hearts, Spades}
+
+// shuffled returns a pile of one deck in the order of a game number, to
+// deal from: the top card, the last one, is dealt first.
+func shuffled(number int) *Stack {
+	s := &Stack{Cards: newCards(1, fourSuits)}
+	shuffle(s.Cards, number)
+	return s
+}
+
+// dealOpen moves the top card of a stack to another and turns it face up.
+func dealOpen(from, to *Stack) {
+	cards := from.pop(1)
+	for i := range cards {
+		cards[i].Open = true
+	}
+	to.push(cards...)
 }

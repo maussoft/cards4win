@@ -5,6 +5,7 @@ package ui
 import (
 	"fmt"
 	"math/rand/v2"
+	"strings"
 	"syscall"
 	"time"
 
@@ -29,19 +30,39 @@ const (
 	cmdNew uint16 = 0x9000 + iota
 	cmdRestart
 	cmdSelect
+	cmdDaily
 	cmdUndo
+	cmdRedo
+	cmdHint
+	cmdDemo
+	cmdPause
 	cmdStatistics
 	cmdExit
-	cmdAutoMoves
+	cmdAutoOff
+	cmdAutoSafe
+	cmdAutoAll
+	cmdAutoToggle
+	cmdTurn
 	cmdAnimate
+	cmdParty
+	cmdSound
+	cmdStatusBar
+	cmdConfirm
+	cmdFullScreen
+	cmdRules
+	cmdKeys
 	cmdHelp
 	cmdUpdate
 	cmdAbout
 	cmdBack // and the ones after it, one for each of art.Backs
 )
 
-// cmdVariant and the ones after it are one for each of solitaire.Variants.
-const cmdVariant = cmdBack + 8
+// cmdPlayer and the ones after it are one for each player, cmdVariant and
+// the ones after it one for each of solitaire.Variants.
+const (
+	cmdPlayer  = cmdBack + 8
+	cmdVariant = cmdPlayer + 8
+)
 
 // The timers of the window.
 const (
@@ -49,6 +70,7 @@ const (
 	timerClock            // shows the time of the game
 	timerSheet            // draws the cards again when the window has a new size
 	timerNote             // takes the remark in the status line away
+	timerDemo             // makes the next move of the demo
 )
 
 // App is the main window with its game.
@@ -62,7 +84,11 @@ type App struct {
 	version string
 
 	game    *solitaire.Game
-	counted bool // the game is in the statistics as a game played
+	counted bool   // the game is in the statistics as a game played
+	daily   string // the day of the Solitaire of the Day that this game is, or ""
+	// The moves that undo took back, the last last: redo makes them again.
+	// Each is a move of the player with the moves that the game made after it.
+	redo [][]solitaire.Move
 	// The time of the game: what was played before, and since when the
 	// clock runs now. The clock stands still when since is zero.
 	elapsed time.Duration
@@ -70,6 +96,7 @@ type App struct {
 	active  bool // the window is the one that is worked in
 
 	board // the table with the cards
+	extras
 }
 
 // Options are the arguments of the program.
@@ -86,7 +113,7 @@ func Run(version string, opts Options) int {
 	} else {
 		a.cfgDir, _ = config.Dir()
 		a.cfg = config.Load(a.cfgDir)
-		a.stats = stats.Load(a.cfgDir)
+		a.stats = stats.LoadPlayer(a.cfgDir, a.cfg.Player)
 	}
 	initTheme()
 
@@ -109,6 +136,12 @@ func Run(version string, opts Options) int {
 	a.newTable()
 	a.events()
 	return a.wnd.RunAsMain()
+}
+
+// groupTitles are the families of games as they are in the Game menu.
+var groupTitles = map[string]string{
+	"Solitaire": "So&litaire", "FreeCell": "&FreeCell", "Open Games": "&Open Games",
+	"Spider": "Sp&ider", "More Games": "&More Games",
 }
 
 func buildMenu() win.HMENU {
@@ -136,12 +169,31 @@ func buildMenu() win.HMENU {
 		cmdNew, "&New Game\tF2",
 		cmdRestart, "&Restart Game\tCtrl+R",
 		cmdSelect, "&Select Game...\tF3",
+		cmdDaily, "Solitaire of the &Day...",
 		nil,
 		cmdUndo, "&Undo\tCtrl+Z",
+		cmdRedo, "Red&o\tCtrl+Y",
+		cmdHint, "&Hint\tH",
+		cmdDemo, "D&emo",
+		cmdPause, "&Pause\tP",
 		nil,
 	}
-	for i, v := range solitaire.Variants {
-		game = append(game, cmdVariant+uint16(i), fmt.Sprintf("%s\tCtrl+%d", v.Title, i+1))
+	// The games in a menu for each family. The games of Windows have a key.
+	key := 0
+	for _, group := range solitaire.Groups {
+		var items []any
+		for i, v := range solitaire.Variants {
+			if v.Group != group {
+				continue
+			}
+			title := strings.ReplaceAll(v.Title, "&", "&&")
+			if v.Windows {
+				key++
+				title += fmt.Sprintf("\tCtrl+%d", key)
+			}
+			items = append(items, cmdVariant+uint16(i), title)
+		}
+		game = append(game, popup("", items...), groupTitles[group])
 	}
 	game = append(game, nil, cmdStatistics, "S&tatistics...\tF4", nil, cmdExit, "E&xit")
 	popup("&Game", game...)
@@ -150,13 +202,31 @@ func buildMenu() win.HMENU {
 	for i, name := range art.Backs {
 		backs = append(backs, cmdBack+uint16(i), "&"+string(name[0]-'a'+'A')+name[1:])
 	}
+	var players []any
+	for i := range config.Players {
+		players = append(players, cmdPlayer+uint16(i), fmt.Sprintf("Player &%d", i+1))
+	}
 	popup("&Options",
-		cmdAutoMoves, "&Automatic Moves",
-		cmdAnimate, "A&nimations",
+		cmdAutoOff, "&No Automatic Moves",
+		cmdAutoSafe, "Automatic Moves When &Safe\tF7",
+		cmdAutoAll, "&Always Automatic Moves",
 		nil,
-		popup("", backs...), "Card &Back")
+		cmdTurn, "&Turn Cards Automatically",
+		cmdAnimate, "&Card Animations",
+		cmdParty, "&Winning Animation",
+		cmdSound, "S&ounds",
+		cmdStatusBar, "Show Status &Bar",
+		cmdConfirm, "Ask Before &Restart and Exit",
+		nil,
+		popup("", backs...), "Card Bac&k",
+		popup("", players...), "&Player",
+		nil,
+		cmdFullScreen, "&Full Screen\tF11")
 	popup("&Help",
-		cmdHelp, "View &Help\tF1",
+		cmdRules, "&Rules...",
+		cmdKeys, "&Keys...\tF1",
+		cmdHelp, "View &Help Online",
+		nil,
 		cmdUpdate, "Check for &Updates...",
 		nil,
 		cmdAbout, "&About "+appName)
@@ -173,11 +243,18 @@ func accelerators() win.HACCEL {
 		{FVirt: ctrl, Key: co.VK('R'), Cmd: cmdRestart},
 		{FVirt: co.ACCELF_VIRTKEY, Key: co.VK_F3, Cmd: cmdSelect},
 		{FVirt: ctrl, Key: co.VK('Z'), Cmd: cmdUndo},
+		{FVirt: ctrl, Key: co.VK('Y'), Cmd: cmdRedo},
 		{FVirt: co.ACCELF_VIRTKEY, Key: co.VK_F4, Cmd: cmdStatistics},
-		{FVirt: co.ACCELF_VIRTKEY, Key: co.VK_F1, Cmd: cmdHelp},
+		{FVirt: co.ACCELF_VIRTKEY, Key: co.VK_F7, Cmd: cmdAutoToggle},
+		{FVirt: co.ACCELF_VIRTKEY, Key: co.VK_F11, Cmd: cmdFullScreen},
+		{FVirt: co.ACCELF_VIRTKEY, Key: co.VK_F1, Cmd: cmdKeys},
 	}
-	for i := range solitaire.Variants {
-		keys = append(keys, win.ACCEL{FVirt: ctrl, Key: co.VK('1' + i), Cmd: cmdVariant + uint16(i)})
+	key := 0
+	for i, v := range solitaire.Variants {
+		if v.Windows && key < 9 {
+			keys = append(keys, win.ACCEL{FVirt: ctrl, Key: co.VK('1' + key), Cmd: cmdVariant + uint16(i)})
+			key++
+		}
 	}
 	h, _ := win.CreateAcceleratorTable(keys...)
 	return h
@@ -217,6 +294,10 @@ func (a *App) events() {
 		a.runClock()
 	})
 	on.WmClose(func() {
+		if a.underWay() && !a.ask("Stop playing? The game is kept, to go on with the next time.", "Exit") {
+			return
+		}
+		a.stopDemo("")
 		a.saveSettings()
 		a.wnd.Hwnd().DestroyWindow()
 	})
@@ -242,17 +323,39 @@ func (a *App) events() {
 		cmdNew:        func() { a.newGame(0) },
 		cmdRestart:    a.restart,
 		cmdSelect:     a.selectGame,
+		cmdDaily:      a.showDaily,
 		cmdUndo:       a.undo,
+		cmdRedo:       a.redoMove,
+		cmdHint:       a.showHint,
+		cmdDemo:       a.toggleDemo,
+		cmdPause:      a.togglePause,
 		cmdStatistics: a.showStatistics,
 		cmdExit:       func() { a.wnd.Hwnd().PostMessage(co.WM_CLOSE, 0, 0) },
-		cmdAutoMoves: func() {
-			a.cfg.AutoMoves = !a.cfg.AutoMoves
-			a.autoMoves(0)
+		cmdAutoOff:    func() { a.setAuto(false, a.cfg.AutoAlways) },
+		cmdAutoSafe:   func() { a.setAuto(true, false) },
+		cmdAutoAll:    func() { a.setAuto(true, true) },
+		cmdAutoToggle: func() {
+			a.setAuto(!a.cfg.AutoMoves, a.cfg.AutoAlways)
+			a.setNote(map[bool]string{true: "Automatic moves are on", false: "Automatic moves are off"}[a.cfg.AutoMoves])
 		},
-		cmdAnimate: func() { a.cfg.Animate = !a.cfg.Animate },
-		cmdHelp:    func() { shellOpen(a.wnd.Hwnd(), repoURL+"#readme") },
-		cmdUpdate:  a.checkForUpdates,
-		cmdAbout:   func() { showAbout(a) },
+		cmdTurn: func() {
+			a.cfg.TurnByHand = !a.cfg.TurnByHand
+			a.setNote("This counts from the next game")
+		},
+		cmdAnimate:    func() { a.cfg.Animate = !a.cfg.Animate },
+		cmdParty:      func() { a.cfg.Party = !a.cfg.Party },
+		cmdSound:      func() { a.cfg.Sound = !a.cfg.Sound },
+		cmdStatusBar:  a.toggleStatusBar,
+		cmdConfirm:    func() { a.cfg.Confirm = !a.cfg.Confirm },
+		cmdFullScreen: a.toggleFullScreen,
+		cmdRules:      a.showRules,
+		cmdKeys:       a.showKeys,
+		cmdHelp:       func() { shellOpen(a.wnd.Hwnd(), repoURL+"#readme") },
+		cmdUpdate:     a.checkForUpdates,
+		cmdAbout:      func() { showAbout(a) },
+	}
+	for i := range config.Players {
+		commands[cmdPlayer+uint16(i)] = func() { a.setPlayer(i + 1) }
 	}
 	for i, name := range art.Backs {
 		commands[cmdBack+uint16(i)] = func() {
@@ -266,6 +369,12 @@ func (a *App) events() {
 	for id, fn := range commands {
 		on.WmCommandAccelMenu(id, func() {
 			a.endParty()
+			if id != cmdDemo {
+				a.stopDemo("")
+			}
+			if a.paused && id != cmdPause {
+				a.togglePause()
+			}
 			fn()
 		})
 	}
@@ -277,15 +386,38 @@ func (a *App) updateMenu() {
 		id := cmdVariant + uint16(i)
 		m.CheckMenuItemByCmd(false, id)
 		if v == a.game.Variant {
-			chooseItem(m, cmdVariant, cmdVariant+uint16(len(solitaire.Variants)-1), id)
+			// The variants of a family are next to each other, in a menu.
+			first, last := i, i
+			for first > 0 && solitaire.Variants[first-1].Group == v.Group {
+				first--
+			}
+			for last+1 < len(solitaire.Variants) && solitaire.Variants[last+1].Group == v.Group {
+				last++
+			}
+			chooseItem(m, cmdVariant+uint16(first), cmdVariant+uint16(last), id)
 		}
 	}
+	chooseItem(m, cmdPlayer, cmdPlayer+config.Players-1, cmdPlayer+uint16(a.cfg.Player-1))
+	auto := cmdAutoOff
+	if a.cfg.AutoMoves {
+		auto = map[bool]uint16{false: cmdAutoSafe, true: cmdAutoAll}[a.cfg.AutoAlways]
+	}
+	chooseItem(m, cmdAutoOff, cmdAutoAll, auto)
+	m.CheckMenuItemByCmd(!a.cfg.TurnByHand, cmdTurn)
+	m.CheckMenuItemByCmd(a.cfg.Party, cmdParty)
+	m.CheckMenuItemByCmd(a.cfg.Sound, cmdSound)
+	m.CheckMenuItemByCmd(a.cfg.StatusBar, cmdStatusBar)
+	m.CheckMenuItemByCmd(a.cfg.Confirm, cmdConfirm)
+	m.CheckMenuItemByCmd(a.full != nil, cmdFullScreen)
+	m.CheckMenuItemByCmd(a.demoRun, cmdDemo)
+	m.CheckMenuItemByCmd(a.paused, cmdPause)
+	enableItems(m, len(a.redo) > 0 && !a.game.Won, cmdRedo)
+	enableItems(m, !a.game.Won, cmdHint, cmdDemo, cmdPause)
 	for i, name := range art.Backs {
 		if name == a.cfg.Back {
 			chooseItem(m, cmdBack, cmdBack+uint16(len(art.Backs)-1), cmdBack+uint16(i))
 		}
 	}
-	m.CheckMenuItemByCmd(a.cfg.AutoMoves, cmdAutoMoves)
 	m.CheckMenuItemByCmd(a.cfg.Animate, cmdAnimate)
 	enableItems(m, a.canUndo(), cmdUndo)
 	enableItems(m, len(a.game.Moves) > 0, cmdRestart)
@@ -334,7 +466,11 @@ func (a *App) saveSettings() {
 		return
 	}
 	h := a.wnd.Hwnd()
-	if wp, err := h.GetWindowPlacement(); err == nil {
+	if a.full != nil { // where the window was before it filled the screen
+		rc := a.full.place.RcNormalPosition
+		a.cfg.X, a.cfg.Y, a.cfg.Width, a.cfg.Height = int(rc.Left), int(rc.Top), int(rc.Right-rc.Left), int(rc.Bottom-rc.Top)
+		a.cfg.Placed, a.cfg.Maximized = true, a.full.place.ShowCmd == co.SW_SHOWMAXIMIZED
+	} else if wp, err := h.GetWindowPlacement(); err == nil {
 		rc := wp.RcNormalPosition
 		a.cfg.X, a.cfg.Y, a.cfg.Width, a.cfg.Height = int(rc.Left), int(rc.Top), int(rc.Right-rc.Left), int(rc.Bottom-rc.Top)
 		a.cfg.Placed, a.cfg.Maximized = true, h.IsZoomed()
@@ -345,7 +481,7 @@ func (a *App) saveSettings() {
 
 func (a *App) saveStats() {
 	if !a.demo {
-		a.stats.Save(a.cfgDir)
+		a.stats.SavePlayer(a.cfgDir, a.cfg.Player)
 	}
 }
 
@@ -364,13 +500,19 @@ func randomNumber() int { return 1 + rand.IntN(solitaire.MaxNumber) }
 // open shows the game of a variant that was left, or deals a new one.
 func (a *App) open(v *solitaire.Variant) {
 	a.cfg.Variant = v.Name
-	if saved, ok := a.cfg.Games[v.Name]; ok {
+	if saved, ok := a.cfg.Games[a.cfg.GameKey(v.Name)]; ok {
 		if g, err := solitaire.Parse(saved.Game); err == nil && g.Variant == v && !g.Won {
 			a.show(g, time.Duration(saved.Seconds)*time.Second, saved.Counted, false)
+			a.daily, a.demoUsed = saved.Daily, saved.Demo
 			return
 		}
 	}
-	a.show(solitaire.New(v, randomNumber()), 0, false, true)
+	a.show(a.deal(v, randomNumber()), 0, false, true)
+}
+
+// deal deals the game of a number, as the options say.
+func (a *App) deal(v *solitaire.Variant, number int) *solitaire.Game {
+	return solitaire.Deal(v, number, a.cfg.TurnByHand)
 }
 
 // show puts a game on the table. With deal the cards are dealt, which a
@@ -379,16 +521,37 @@ func (a *App) show(g *solitaire.Game, elapsed time.Duration, counted, deal bool)
 	a.endParty()
 	a.dropDrag()
 	a.stopClock()
+	a.stopDemo("")
+	a.clearHint()
 	a.game, a.elapsed, a.counted = g, elapsed, counted
+	a.daily, a.demoUsed, a.redo = "", false, nil
 	a.wnd.Hwnd().SetWindowText(g.Variant.Title + " - " + appName)
 	a.setNote("")
 	a.setCards(deal)
+	if deal { // cards that can go up at once, like the aces in a cell
+		delay := 0.0
+		if a.cfg.Animate {
+			delay = dealAll + dealTime
+		}
+		a.autoMoves(delay)
+	}
 	a.runClock()
 }
 
 // keep remembers the game for the next time that its variant is played.
 func (a *App) keep() {
-	a.cfg.Games[a.game.Variant.Name] = config.Saved{Game: a.game.String(), Seconds: a.seconds(), Counted: a.counted}
+	a.cfg.Games[a.cfg.GameKey(a.game.Variant.Name)] = config.Saved{Game: a.game.String(), Seconds: a.seconds(),
+		Counted: a.counted, Daily: a.daily, Demo: a.demoUsed}
+}
+
+// underWay tells whether a game was started and not won, and the options
+// say to ask before it is left.
+func (a *App) underWay() bool { return a.cfg.Confirm && a.counted && !a.game.Won }
+
+// ask asks a question that is answered with OK or Cancel.
+func (a *App) ask(text, title string) bool {
+	ret, _ := a.wnd.Hwnd().MessageBox(text, title, co.MB_OKCANCEL|co.MB_ICONQUESTION)
+	return ret == co.ID_OK
 }
 
 // giveUp ends the game. A game that was started and not won is lost.
@@ -405,16 +568,18 @@ func (a *App) newGame(number int) {
 	if number == 0 {
 		number = randomNumber()
 	}
-	a.show(solitaire.New(a.game.Variant, number), 0, false, true)
+	a.show(a.deal(a.game.Variant, number), 0, false, true)
 }
 
 // restart deals the same game again. It stays the same game in the
 // statistics, unless it was won: then it is a new one.
 func (a *App) restart() {
-	if len(a.game.Moves) == 0 {
+	if len(a.game.Moves) == 0 || a.cfg.Confirm && !a.ask("Deal this game again from the start?", "Restart Game") {
 		return
 	}
-	a.show(solitaire.New(a.game.Variant, a.game.Number), 0, a.counted && !a.game.Won, true)
+	daily, demoUsed := a.daily, a.demoUsed
+	a.show(solitaire.Deal(a.game.Variant, a.game.Number, a.game.ByHand), 0, a.counted && !a.game.Won, true)
+	a.daily, a.demoUsed = daily, demoUsed && a.counted
 }
 
 // setVariant changes to another game. The game that is left is kept, to
@@ -435,23 +600,68 @@ func (a *App) undo() {
 		return
 	}
 	a.dropDrag()
+	before := a.game
 	a.game = a.game.Undo()
+	a.redo = append(a.redo, before.Moves[len(a.game.Moves):])
+	a.clearHint()
 	a.setNote("")
+	a.playSound(soundMove)
 	a.arrange(true, 0)
+	a.runClock()
+}
+
+// redoMove makes the move again that undo took back last, with the moves
+// that the game made after it.
+func (a *App) redoMove() {
+	if len(a.redo) == 0 || a.game.Won {
+		beep()
+		return
+	}
+	moves := a.redo[len(a.redo)-1]
+	a.redo = a.redo[:len(a.redo)-1]
+	for _, m := range moves {
+		if !a.game.Do(m) {
+			break
+		}
+	}
+	a.clearHint()
+	a.setNote("")
+	a.playSound(soundMove)
+	a.arrange(true, 0)
+	a.autoMoves(autoStep)
 	a.runClock()
 }
 
 // play makes a move of the player, and the moves that the game makes by
 // itself after it. It reports whether the move was made.
 func (a *App) play(m solitaire.Move) bool {
+	up := m.Action == solitaire.Drag && a.game.Stacks[m.Target].Foundation
+	deck := m.Action == solitaire.Click && a.game.Stacks[m.Stack].Kind == solitaire.Deck
 	if !a.game.Do(m) {
 		return false
 	}
-	a.setNote("")
-	if !a.counted {
+	a.redo = nil
+	a.clearHint()
+	if !a.demoRun { // the note tells how to stop the demo
+		a.setNote("")
+	}
+	if !a.counted && !a.demoRun { // the demo does not start a game
 		a.counted = true
 		a.stats.Start(a.game.Variant.Name)
 		a.saveStats()
+		if a.daily != "" && a.cfg.Daily[a.cfg.DailyKey(a.daily)] != "won" {
+			a.cfg.Daily[a.cfg.DailyKey(a.daily)] = "played"
+		}
+	}
+	switch {
+	case up || m.Action == solitaire.DoubleClick:
+		a.playSound(soundUp)
+	case deck:
+		a.playSound(soundDeal)
+	case m.Action == solitaire.Click:
+		a.playSound(soundFlip)
+	default:
+		a.playSound(soundMove)
 	}
 	a.arrange(true, 0)
 	a.autoMoves(autoStep)
@@ -460,11 +670,29 @@ func (a *App) play(m solitaire.Move) bool {
 	return true
 }
 
-// autoMoves makes the moves that are never a mistake, one after the other.
-// The first one starts after a delay in milliseconds.
+// autoMode is what the options say of the automatic moves.
+func (a *App) autoMode() solitaire.AutoMode {
+	switch {
+	case !a.cfg.AutoMoves:
+		return solitaire.AutoOff
+	case a.cfg.AutoAlways:
+		return solitaire.AutoAll
+	}
+	return solitaire.AutoSafe
+}
+
+// setAuto sets the automatic moves, and makes those that can be made now.
+func (a *App) setAuto(on, always bool) {
+	a.cfg.AutoMoves, a.cfg.AutoAlways = on, always
+	a.autoMoves(0)
+}
+
+// autoMoves makes the moves that the game makes by itself, one after the
+// other. The first one starts after a delay in milliseconds.
 func (a *App) autoMoves(delay float64) {
-	for a.cfg.AutoMoves {
-		m, ok := a.game.Auto()
+	mode := a.autoMode()
+	for {
+		m, ok := a.game.Auto(mode)
 		if !ok || !a.game.Do(m) {
 			break
 		}
@@ -483,8 +711,15 @@ func (a *App) checkWon() {
 	}
 	a.celebrated = true
 	a.stopClock()
-	a.stats.Win(a.game.Variant.Name, a.seconds(), a.game.Count())
-	a.saveStats()
+	a.stopDemo("")
+	if a.counted && !a.demoUsed {
+		a.stats.Win(a.game.Variant.Name, a.seconds(), a.game.Count())
+		a.saveStats()
+		if a.daily != "" {
+			a.cfg.Daily[a.cfg.DailyKey(a.daily)] = "won"
+		}
+	}
+	a.playSound(soundWin)
 	a.partyDue = true
 	a.startMoving()
 }
@@ -492,8 +727,12 @@ func (a *App) checkWon() {
 // congratulate tells that the game is won, and asks for the next one.
 func (a *App) congratulate() {
 	r := a.stats.Of(a.game.Variant.Name)
-	text := fmt.Sprintf("You won game %d of %s in %s, with %d moves.\n\nGames won: %d of %d (%d%%)\nWon in a row: %d\n\nDeal a new game?",
+	text := fmt.Sprintf("You won game %d of %s in %s, with %d moves.\n\nGames won: %d of %d (%d%%)\nWon in a row: %d\n\n",
 		a.game.Number, a.game.Variant.Title, clockText(a.seconds()), a.game.Count(), r.Won, r.Played, r.Percent(), r.Streak)
+	if a.demoUsed {
+		text += "The demo played, so this game does not count.\n\n"
+	}
+	text += "Deal a new game?"
 	if ret, _ := a.wnd.Hwnd().MessageBox(text, appName, co.MB_YESNO|co.MB_ICONINFORMATION); ret == co.ID_YES {
 		a.newGame(0)
 	}
@@ -513,7 +752,7 @@ func (a *App) seconds() int {
 // runClock starts or stops the clock. It runs from the first move until
 // the game is won, while the window is the one that is worked in.
 func (a *App) runClock() {
-	run := a.game != nil && a.game.Count() > 0 && !a.game.Won && a.active
+	run := a.game != nil && a.game.Count() > 0 && !a.game.Won && a.active && !a.paused
 	switch {
 	case run && a.since.IsZero():
 		a.since = time.Now()

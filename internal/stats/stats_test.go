@@ -45,3 +45,20 @@ func TestStats(t *testing.T) {
 		t.Errorf("with a broken file: %+v", s)
 	}
 }
+
+func TestPlayers(t *testing.T) {
+	dir := t.TempDir()
+	one, two := Stats{}, Stats{}
+	one.Start("freecell")
+	two.Start("golf")
+	two.Start("golf")
+	if one.SavePlayer(dir, 1) != nil || two.SavePlayer(dir, 2) != nil {
+		t.Fatal("save")
+	}
+	if Load(dir).Of("freecell").Played != 1 || LoadPlayer(dir, 2).Of("golf").Played != 2 || len(LoadPlayer(dir, 3)) != 0 {
+		t.Error("the players have each other's statistics")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "statistics-2.json")); err != nil {
+		t.Error(err)
+	}
+}

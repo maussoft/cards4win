@@ -125,7 +125,7 @@ func solve(v *Variant, number, limit int) *Game {
 				continue
 			}
 			for {
-				auto, ok := next.Auto()
+				auto, ok := next.Auto(AutoSafe)
 				if !ok || !next.Do(auto) {
 					break
 				}
@@ -145,9 +145,12 @@ func solve(v *Variant, number, limit int) *Game {
 // TestWin wins a game of every kind, and plays the moves again from the
 // text of the game. The games are ones that the player wins fast. Spider
 // with two and four suits is left out: there the player does not get far
-// enough, and the rules are those of one suit.
+// enough, and the rules are those of one suit. Pas Seul and Golf are left
+// out as well: few of their games can be won, and the player finds none of
+// them fast.
 func TestWin(t *testing.T) {
-	games := map[string]int{"klondike-1": 4, "klondike-3": 1, "freecell": 1, "spider-1": 4}
+	games := map[string]int{"klondike-1": 4, "klondike-3": 1, "freecell": 1, "spider-1": 4,
+		"yukon": 2, "eight-off": 3, "bakers-dozen": 1, "fortress": 15, "carpet": 3}
 	for _, v := range Variants {
 		number, ok := games[v.Name]
 		if !ok {

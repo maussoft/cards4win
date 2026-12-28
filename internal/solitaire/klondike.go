@@ -11,9 +11,17 @@ func Klondike(draw int) *Variant {
 		title = "Solitaire, Draw Three"
 	}
 	return &Variant{
-		Name:  fmt.Sprintf("klondike-%d", draw),
-		Title: title,
-		Decks: 1,
+		Name:    fmt.Sprintf("klondike-%d", draw),
+		Title:   title,
+		Group:   "Solitaire",
+		Decks:   1,
+		Windows: true,
+		Redeal:  true,
+		Rules: fmt.Sprintf(`Most people know Klondike as Solitaire, the name that it has in Windows.
+
+Click the stock in the upper left corner to turn %s over onto the waste. Only the top card of the waste can be taken. On the seven columns you build down in turns of red and black. The four stacks at the top collect a suit each, from the ace up to the king.
+
+A top card can go to its suit, and one or more open cards can go from one column to another. Only a king goes on an empty column. A card can also come back from the stacks at the top. When the stock is empty, a click turns the waste over, as often as you like.`, map[int]string{1: "one card", 3: "three cards"}[draw]),
 		layout: func() []*Stack {
 			stacks := []*Stack{DeckStack(0, 0), WasteStack(1, 0)}
 			for x := 3; x < 7; x++ {
@@ -66,38 +74,5 @@ func Klondike(draw int) *Variant {
 		doubleClick: func(g *Game, stack int) bool {
 			return !g.Stacks[stack].Foundation && g.putAway(stack, Ace)
 		},
-		// When the stock and the waste are empty and every card is open, the
-		// game is won: the cards only have to go up.
-		auto: func(g *Game) (Move, bool) {
-			if len(g.Stacks[g.Of(Deck)[0]].Cards)+len(g.Stacks[g.Of(Waste)[0]].Cards) > 0 {
-				return Move{}, false
-			}
-			for _, i := range g.Of(King) {
-				if cards := g.Stacks[i].Cards; len(cards) > 0 && !cards[0].Open {
-					return Move{}, false
-				}
-			}
-			return g.lowestUp(g.Of(King), nil)
-		},
 	}
-}
-
-// lowestUp returns the move that puts the lowest top card of a list of
-// stacks on a stack that collects its suit, if there is one that safe
-// allows. A nil safe allows every card.
-func (g *Game) lowestUp(stacks []int, safe func(Card) bool) (Move, bool) {
-	best, rank := -1, 14
-	for _, i := range stacks {
-		card, ok := g.Stacks[i].Top()
-		if !ok || card.Rank >= rank || safe != nil && !safe(card) {
-			continue
-		}
-		for _, ace := range g.Of(Ace) {
-			if g.CanMove(i, 1, ace) {
-				best, rank = i, card.Rank
-				break
-			}
-		}
-	}
-	return Move{Action: DoubleClick, Stack: best}, best >= 0
 }

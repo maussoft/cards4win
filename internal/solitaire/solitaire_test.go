@@ -324,7 +324,7 @@ func TestKlondikeFinish(t *testing.T) {
 	}
 	moves := 0
 	for {
-		m, ok := g.Auto()
+		m, ok := g.Auto(AutoSafe)
 		if !ok {
 			break
 		}
@@ -336,21 +336,86 @@ func TestKlondikeFinish(t *testing.T) {
 	if !g.Won || moves != 5 || g.Count() != 2 {
 		t.Fatalf("won %v after %d moves of the game and %d of the player", g.Won, moves, g.Count())
 	}
-	if _, ok := g.Auto(); ok || g.Do(Move{Action: Click, Stack: 0}) {
+	if _, ok := g.Auto(AutoSafe); ok || g.Do(Move{Action: Click, Stack: 0}) {
 		t.Error("a move after the game was won")
 	}
-	// With a card in the waste the game does not finish itself.
+	// A card in the waste that no card needs goes up as well, but not when
+	// the game makes no moves.
 	g = New(Find("klondike-1"), 1)
 	set(g, Deck)
 	set(g, Waste, "Kh")
 	set(g, Ace, suit("c", 1, 14), suit("d", 1, 14), suit("h", 1, 13), suit("s", 1, 14))
 	set(g, King)
 	g.afterMove()
-	if _, ok := g.Auto(); ok {
-		t.Error("auto move with a card in the waste")
+	if _, ok := g.Auto(AutoOff); ok {
+		t.Error("auto move while they are off")
 	}
-	if !g.Do(Move{Action: DoubleClick, Stack: g.Of(Waste)[0]}) || !g.Won {
-		t.Error("a double click did not win the game")
+	if m, ok := g.Auto(AutoSafe); !ok || !g.Do(m) || !g.Won {
+		t.Error("the last king did not go up")
+	}
+}
+
+func TestAutoModes(t *testing.T) {
+	// The 5 of hearts may go up always, but not when safe: the black fours
+	// are not up yet.
+	g := New(Find("klondike-1"), 1)
+	set(g, Deck, "Ks")
+	set(g, Waste)
+	set(g, Ace, suit("c", 1, 3), suit("d", 1, 3), suit("h", 1, 5), suit("s", 1, 3))
+	set(g, King, "5h")
+	g.afterMove()
+	if _, ok := g.Auto(AutoSafe); ok {
+		t.Error("the 5 of hearts went up when safe")
+	}
+	if m, ok := g.Auto(AutoAll); !ok || !m.Auto || m.Source != g.Of(King)[0] {
+		t.Errorf("the 5 of hearts did not go up always: %+v", m)
+	}
+	// When everything is open and the stock is empty, the game finishes
+	// itself also with cards that are not safe.
+	g = New(Find("klondike-1"), 1)
+	set(g, Deck)
+	set(g, Waste)
+	set(g, Ace, suit("c", 1, 4), suit("d", 1, 14), suit("h", 1, 5), suit("s", 1, 14))
+	set(g, King, "4c 5h", "Kh Qh Jh 10h 9h 8h 7h 6h", "Kc Qc Jc 10c 9c 8c 7c 6c 5c")
+	g.afterMove()
+	n := 0
+	for {
+		m, ok := g.Auto(AutoSafe)
+		if !ok || !g.Do(m) {
+			break
+		}
+		n++
+	}
+	if !g.Won || n != 19 {
+		t.Errorf("won %v after %d moves", g.Won, n)
+	}
+}
+
+func TestByHand(t *testing.T) {
+	g := Deal(Find("klondike-1"), 1, true)
+	column := g.Of(King)[6]
+	top, _ := g.Stacks[column].Top()
+	if top.Open {
+		t.Fatal("a card was turned over by itself")
+	}
+	if !g.Do(Move{Action: Click, Stack: column}) {
+		t.Fatal("a click did not turn the card over")
+	}
+	if top, _ = g.Stacks[column].Top(); !top.Open {
+		t.Error("the card is still closed")
+	}
+	if g.Do(Move{Action: Click, Stack: column}) {
+		t.Error("an open card was turned over")
+	}
+	back, err := Parse(g.String())
+	if err != nil || !back.ByHand || state(back) != state(g) || !strings.HasPrefix(g.String(), "klondike-1_1/h:") {
+		t.Errorf("%s: %v", g, err)
+	}
+	if u := g.Undo(); u == nil || !u.ByHand {
+		t.Error("undo turns the cards over by itself")
+	}
+	if _, err := Parse("klondike-1_1/x"); err == nil {
+		t.Error("an unknown flag was read")
 	}
 }
 
@@ -407,11 +472,11 @@ func TestFreeCellAuto(t *testing.T) {
 	g.afterMove()
 	var went []string
 	for {
-		m, ok := g.Auto()
+		m, ok := g.Auto(AutoSafe)
 		if !ok {
 			break
 		}
-		top, _ := g.Stacks[m.Stack].Top()
+		top, _ := g.Stacks[m.Source].Top()
 		went = append(went, fmt.Sprint(top.Rank, top.Suit))
 		if !g.Do(m) {
 			t.Fatalf("auto move %+v", m)
@@ -538,7 +603,7 @@ func TestPlay(t *testing.T) {
 					t.Fatalf("%s: %+v was refused but changed the game", g, m)
 				}
 				for {
-					m, ok := g.Auto()
+					m, ok := g.Auto(AutoSafe)
 					if !ok {
 						break
 					}
@@ -564,5 +629,69 @@ func TestPlay(t *testing.T) {
 			t.Errorf("%s: only %d moves were made", v.Name, made)
 		}
 		t.Logf("%s: %d moves, %d by the game", v.Name, made, auto)
+	}
+}
+
+func TestHints(t *testing.T) {
+	g := New(Find("klondike-1"), 1)
+	set(g, Deck, "2s")
+	set(g, Waste, "Ah")
+	set(g, Ace)
+	set(g, King, "Kc", "Qd")
+	g.afterMove()
+	hints := g.Hints()
+	if len(hints) < 3 {
+		t.Fatalf("hints: %+v", hints)
+	}
+	// The ace goes up first, the stock is clicked last.
+	if h := hints[0].Move; h.Action != Drag || h.Source != g.Of(Waste)[0] || !g.Stacks[h.Target].Foundation {
+		t.Errorf("first hint %+v", h)
+	}
+	if h := hints[len(hints)-1].Move; h.Action != Click || h.Stack != g.Of(Deck)[0] {
+		t.Errorf("last hint %+v", h)
+	}
+	// The demo does not go back to where it was.
+	seen := map[string]bool{}
+	for range 200 {
+		seen[g.Key()] = true
+		m, ok := g.DemoMove(seen, AutoSafe)
+		if !ok {
+			break
+		}
+		if !g.Do(m) {
+			t.Fatalf("demo move %+v", m)
+		}
+		g.finish(AutoSafe)
+	}
+	// The ace went up and the queen went on the king.
+	up := 0
+	for _, i := range g.Of(Ace) {
+		up += len(g.Stacks[i].Cards)
+	}
+	if up != 1 || len(g.Stacks[g.Of(King)[0]].Cards) != 2 {
+		t.Errorf("after the demo: %s", state(g))
+	}
+}
+
+// TestDemo lets the demo play every game for a while: its moves are moves
+// of the rules.
+func TestDemo(t *testing.T) {
+	for _, v := range Variants {
+		for _, byHand := range []bool{false, true} {
+			g := Deal(v, 7, byHand)
+			seen := map[string]bool{}
+			for range 300 {
+				seen[g.Key()] = true
+				m, ok := g.DemoMove(seen, AutoSafe)
+				if !ok {
+					break
+				}
+				if !g.Do(m) {
+					t.Fatalf("%s: demo move %+v was refused", g, m)
+				}
+				g.finish(AutoSafe)
+				check(t, g)
+			}
+		}
 	}
 }

@@ -97,7 +97,13 @@ type board struct {
 // now is the time in milliseconds since the program started.
 func (a *App) now() float64 { return float64(time.Since(a.epoch)) / float64(time.Millisecond) }
 
-func statusHeight() int32 { return dpi(26) }
+// statusHeight is the height of the status line, 0 when it is hidden.
+func (a *App) statusHeight() int32 {
+	if !a.cfg.StatusBar {
+		return 0
+	}
+	return dpi(26)
+}
 
 // newTable makes the control that the table is drawn on. It has the
 // keyboard, for the keys that are not in a menu.
@@ -119,7 +125,7 @@ func (a *App) focus() {
 
 // tableSize is the room for the cards: the table without the status line.
 func (a *App) tableSize() (int, int) {
-	return int(a.cw), int(max(1, a.ch-statusHeight()))
+	return int(a.cw), int(max(1, a.ch-a.statusHeight()))
 }
 
 func toPoint(pt win.POINT) image.Point { return image.Pt(int(pt.X), int(pt.Y)) }
@@ -134,7 +140,7 @@ func (a *App) invalidate(rc *win.RECT) {
 func (a *App) redraw() { a.invalidate(nil) }
 
 func (a *App) statusRect() win.RECT {
-	return win.RECT{Left: 0, Top: a.ch - statusHeight(), Right: a.cw, Bottom: a.ch}
+	return win.RECT{Left: 0, Top: a.ch - a.statusHeight(), Right: a.cw, Bottom: a.ch}
 }
 
 func (a *App) redrawStatus() {
@@ -272,7 +278,7 @@ func (a *App) startMoving() {
 	if a.moving {
 		return
 	}
-	busy := a.partyDue || a.party != nil
+	busy := a.partyDue || a.party != nil || a.hint != nil
 	for i := range a.sprites {
 		busy = busy || a.sprites[i].dur > 0
 	}
@@ -310,6 +316,7 @@ func (a *App) tick() {
 	if a.party != nil {
 		busy = a.stepParty(now)
 	}
+	busy = a.hintBusy(now) || busy
 	if !busy {
 		a.moving = false
 		a.wnd.Hwnd().KillTimer(timerMove)
@@ -404,6 +411,17 @@ func (a *App) cell(hdc uintptr, clip win.RECT, src image.Rectangle, x, y float64
 	a.pic.blend(hdc, dst, win.RECT{Left: int32(src.Min.X), Top: int32(src.Min.Y), Right: int32(src.Max.X), Bottom: int32(src.Max.Y)})
 }
 
+// cellAlpha draws a cell of the sheet see-through, as opaque as alpha
+// says, from 0 to 255.
+func (a *App) cellAlpha(hdc uintptr, clip win.RECT, src image.Rectangle, x, y float64, alpha byte) {
+	dst := win.RECT{Left: int32(x + 0.5), Top: int32(y + 0.5)}
+	dst.Right, dst.Bottom = dst.Left+int32(a.lay.CardW), dst.Top+int32(a.lay.CardH)
+	if dst.Right <= clip.Left || dst.Left >= clip.Right || dst.Bottom <= clip.Top || dst.Top >= clip.Bottom {
+		return
+	}
+	a.pic.blendAlpha(hdc, dst, win.RECT{Left: int32(src.Min.X), Top: int32(src.Min.Y), Right: int32(src.Max.X), Bottom: int32(src.Max.Y)}, alpha)
+}
+
 // face returns where a card is on the sheet, as it lies: open or closed.
 func (a *App) face(sp *sprite) image.Rectangle {
 	if sp.card.Open && !sp.closed {
@@ -417,17 +435,29 @@ func (a *App) face(sp *sprite) image.Rectangle {
 // mouse holds and the status line.
 func (a *App) draw(hdc uintptr, clip win.RECT) {
 	fillRect(hdc, &clip, feltColor)
-	if a.game != nil && a.lay != nil && a.pic != nil {
+	switch {
+	case a.paused:
+		w, h := a.tableSize()
+		rc := win.RECT{Right: int32(w), Bottom: int32(h)}
+		old := selectObject(hdc, a.statusFont)
+		procSetBkMode.Call(hdc, 1) // TRANSPARENT
+		setTextColor(hdc, statusText)
+		drawText(hdc, "Paused. Click or press a key to go on.", rc, dtCenter|dtVCenter|dtSingleLine)
+		selectObject(hdc, old)
+	case a.game != nil && a.lay != nil && a.pic != nil:
 		a.drawCards(hdc, clip)
+		a.drawHint(hdc, clip)
 	}
-	a.drawStatus(hdc)
+	if a.cfg.StatusBar {
+		a.drawStatus(hdc)
+	}
 }
 
 func (a *App) drawCards(hdc uintptr, clip win.RECT) {
 	for i, s := range a.game.Stacks {
 		slot := art.SlotPlain
 		switch {
-		case s.Foundation:
+		case s.Foundation && s.Kind != solitaire.GolfWaste:
 			slot = art.SlotAce
 		case s.Kind == solitaire.Deck && a.canDealAgain():
 			slot = art.SlotDeck
@@ -494,7 +524,7 @@ func (a *App) drawCards(hdc uintptr, clip win.RECT) {
 
 // canDealAgain tells whether a click on a stock without cards does
 // something: in Solitaire the waste is turned over.
-func (a *App) canDealAgain() bool { return len(a.game.Of(solitaire.Waste)) > 0 }
+func (a *App) canDealAgain() bool { return a.game.Variant.Redeal }
 
 func (a *App) drawStatus(hdc uintptr) {
 	rc := a.statusRect()
@@ -507,6 +537,12 @@ func (a *App) drawStatus(hdc uintptr) {
 	pad := dpi(12)
 	rc.Left, rc.Right = rc.Left+pad, rc.Right-pad
 	left := fmt.Sprintf("%s   Game %d", a.game.Variant.Title, a.game.Number)
+	if a.daily != "" {
+		left += "   Solitaire of the Day"
+	}
+	if a.cfg.Player > 1 {
+		left += fmt.Sprintf("   Player %d", a.cfg.Player)
+	}
 	right := fmt.Sprintf("Moves: %d      Time: %s", a.game.Count(), clockText(a.seconds()))
 	setTextColor(hdc, statusText)
 	drawText(hdc, left, rc, dtVCenter)
@@ -531,6 +567,7 @@ func (a *App) boardEvents() {
 	main.WmTimer(timerClock, a.redrawStatus)
 	main.WmTimer(timerSheet, a.drawSheet)
 	main.WmTimer(timerNote, func() { a.setNote("") })
+	main.WmTimer(timerDemo, a.demoMove)
 	main.Wm(wmParty, func(_ ui.Wm) uintptr {
 		if a.game.Won {
 			a.congratulate()
@@ -548,14 +585,14 @@ func (a *App) boardEvents() {
 	on.WmLButtonDblClk(func(p ui.WmMouse) {
 		// The second of two fast clicks. When it puts no card away it is a
 		// click like any other: it may start a drag.
-		if pt := toPoint(p.Pos()); !a.skipParty() && !a.putAway(pt) {
+		if pt := toPoint(p.Pos()); !a.skipParty() && !a.interrupt() && !a.putAway(pt) {
 			a.mouseDown(pt)
 		}
 	})
 	on.WmMouseMove(func(p ui.WmMouse) { a.mouseMove(toPoint(p.Pos())) })
 	on.WmLButtonUp(func(p ui.WmMouse) { a.mouseUp(toPoint(p.Pos())) })
 	on.WmRButtonUp(func(p ui.WmMouse) {
-		if !a.skipParty() && a.drag == nil {
+		if !a.skipParty() && !a.interrupt() && a.drag == nil {
 			a.putAway(toPoint(p.Pos()))
 		}
 	})
@@ -568,26 +605,50 @@ func (a *App) boardEvents() {
 		a.pressed.ok = false
 	})
 	on.WmKeyDown(func(p ui.WmKey) {
-		if a.skipParty() {
+		key := p.VirtualKeyCode()
+		if key == co.VK_SHIFT || key == co.VK_CONTROL || key == co.VK_MENU {
 			return
 		}
-		switch p.VirtualKeyCode() {
-		case co.VK_SPACE:
+		if a.skipParty() || a.interrupt() {
+			return
+		}
+		switch key {
+		case co.VK_SPACE, co.VK('D'):
 			if decks := a.game.Of(solitaire.Deck); len(decks) > 0 {
 				a.click(decks[0])
 			}
 		case co.VK_ESCAPE:
 			if a.drag != nil {
 				win.ReleaseCapture() // the cards go back
+			} else if a.full != nil {
+				a.toggleFullScreen()
 			}
 		case co.VK_BACK:
 			a.undo()
+		case co.VK('H'):
+			a.showHint()
+		case co.VK('P'):
+			a.togglePause()
 		}
 	})
 }
 
+// interrupt stops the demo or ends the pause, because of a click or a
+// key, and reports whether it did: the click or the key is used up then.
+func (a *App) interrupt() bool {
+	switch {
+	case a.demoRun:
+		a.stopDemo("")
+	case a.paused:
+		a.togglePause()
+	default:
+		return false
+	}
+	return true
+}
+
 func (a *App) mouseDown(pt image.Point) {
-	if a.skipParty() || a.lay == nil {
+	if a.skipParty() || a.interrupt() || a.lay == nil {
 		return
 	}
 	a.pressed.ok = false
@@ -658,17 +719,27 @@ func (a *App) drop(d *dragging) {
 	over := image.Rectangle{Min: at, Max: at.Add(image.Pt(a.lay.CardW, a.lay.CardH))}
 	target, ok := a.lay.Drop(over, func(target int) bool { return a.game.CanMove(d.stack, amount, target) })
 	if !ok || !a.play(solitaire.Move{Action: solitaire.Drag, Source: d.stack, Amount: amount, Target: target}) {
+		a.playSound(soundRefused)
 		a.arrange(true, 0)
 	}
 }
 
-// click is a click on a stack. Only the stock does something with it.
+// click is a click on a stack: on the stock it deals, and on a closed card
+// on top of a stack it turns it over, when the player does that.
 func (a *App) click(stack int) {
-	if a.game.Won || a.game.Stacks[stack].Kind != solitaire.Deck {
+	if a.game.Won {
+		return
+	}
+	s := a.game.Stacks[stack]
+	closed := len(s.Cards) > 0 && !s.Cards[len(s.Cards)-1].Open
+	if s.Kind != solitaire.Deck && !(a.game.ByHand && closed) {
 		return
 	}
 	if !a.play(solitaire.Move{Action: solitaire.Click, Stack: stack}) {
-		a.setNote(a.game.Refused(stack))
+		if note := a.game.Refused(stack); note != "" {
+			a.playSound(soundRefused)
+			a.setNote(note)
+		}
 	}
 }
 

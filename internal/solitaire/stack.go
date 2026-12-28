@@ -4,14 +4,20 @@ package solitaire
 type Kind string
 
 const (
-	Deck      Kind = "deck"       // the stock, closed
-	Waste     Kind = "waste"      // where the cards of the stock are turned over
-	Ace       Kind = "ace"        // collects a suit from the ace up
-	King      Kind = "king"       // builds down in turns of red and black, from a king
-	Free      Kind = "free"       // a cell for one card
-	FreeKing  Kind = "free-king"  // builds down in turns of red and black, from any card
-	Spider    Kind = "spider"     // builds down, moves in runs of one suit
-	SpiderAce Kind = "spider-ace" // takes a whole suit, from the king down
+	Deck        Kind = "deck"         // the stock, closed
+	Waste       Kind = "waste"        // where the cards of the stock are turned over
+	Ace         Kind = "ace"          // collects a suit from the ace up
+	King        Kind = "king"         // builds down in turns of red and black, from a king
+	Free        Kind = "free"         // a cell for one card
+	FreeKing    Kind = "free-king"    // builds down in turns of red and black, from any card
+	Spider      Kind = "spider"       // builds down, moves in runs of one suit
+	SpiderAce   Kind = "spider-ace"   // takes a whole suit, from the king down
+	YukonKing   Kind = "yukon-king"   // builds down in turns of red and black, from a king; any open card moves
+	EightOff    Kind = "eight-off"    // builds down in suit, from any card
+	BakersDozen Kind = "bakers-dozen" // builds down whatever the suit; an empty one takes nothing
+	Fortress    Kind = "fortress"     // builds up or down whatever the suit, from a king
+	Golf        Kind = "golf"         // takes nothing; its top card goes to the golf waste
+	GolfWaste   Kind = "golf-waste"   // collects all cards, one up or down whatever the suit
 )
 
 // Stack is a pile of cards with a place on the table and a rule.
@@ -100,6 +106,7 @@ func upInSuit(under, on Card) bool     { return on.Rank == under.Rank+1 && on.Su
 func downInSuit(under, on Card) bool   { return on.Rank == under.Rank-1 && on.Suit == under.Suit }
 func downAnySuit(under, on Card) bool  { return on.Rank == under.Rank-1 }
 func downInColors(under, on Card) bool { return on.Rank == under.Rank-1 && on.Red() != under.Red() }
+func upOrDown(under, on Card) bool     { return on.Rank == under.Rank+1 || on.Rank == under.Rank-1 }
 
 func isAce(c Card) bool  { return c.Rank == 1 }
 func isKing(c Card) bool { return c.Rank == 13 }
@@ -166,5 +173,58 @@ func SpiderAceStack(x, y float64) *Stack {
 	return &Stack{Kind: SpiderAce, X: x, Y: y, MaxAccept: 13, Foundation: true,
 		accept: func(s *Stack, cards []Card) bool {
 			return len(s.Cards) == 0 && len(cards) == 13 && isKing(cards[0]) && run(cards, downInSuit)
+		}}
+}
+
+// YukonKingStack builds down in turns of red and black. An empty one takes
+// a king. Any open card can be taken, with all cards on it: only the first
+// of them has to follow the top card.
+func YukonKingStack(x, y float64) *Stack {
+	return &Stack{Kind: YukonKing, X: x, Y: y, OpenY: fanOpen, ClosedY: fanClosed, MaxDrag: 52, MaxAccept: 52,
+		accept: func(s *Stack, cards []Card) bool {
+			first := cards[0]
+			top, ok := s.Top()
+			if !ok {
+				return first.Open && isKing(first)
+			}
+			return first.Open && top.Open && downInColors(top, first)
+		}}
+}
+
+// EightOffStack builds down in suit. An empty one takes any card. How many
+// cards move at once is set by the game, from the cells that are empty.
+func EightOffStack(x, y float64) *Stack {
+	return &Stack{Kind: EightOff, X: x, Y: y, OpenY: fanOpen, MaxDrag: 1, MaxAccept: 1,
+		accept: func(s *Stack, cards []Card) bool { return onTop(s, cards, downInSuit, nil) }}
+}
+
+// BakersDozenStack builds down whatever the suit, one card at a time. An
+// empty one takes nothing.
+func BakersDozenStack(x, y float64) *Stack {
+	return &Stack{Kind: BakersDozen, X: x, Y: y, OpenY: fanOpen, MaxDrag: 1, MaxAccept: 1,
+		accept: func(s *Stack, cards []Card) bool {
+			return len(s.Cards) > 0 && onTop(s, cards, downAnySuit, nil)
+		}}
+}
+
+// FortressStack builds up or down whatever the suit, one card at a time. An
+// empty one takes a king.
+func FortressStack(x, y float64) *Stack {
+	return &Stack{Kind: Fortress, X: x, Y: y, OpenY: fanOpen, MaxDrag: 1, MaxAccept: 1,
+		accept: func(s *Stack, cards []Card) bool { return onTop(s, cards, upOrDown, isKing) }}
+}
+
+// GolfStack takes no cards. Its top card can be taken, to the golf waste.
+func GolfStack(x, y float64) *Stack {
+	return &Stack{Kind: Golf, X: x, Y: y, OpenY: fanOpen, MaxDrag: 1}
+}
+
+// GolfWasteStack collects all cards of Golf, one at a time: a card one
+// higher or one lower than the top card, whatever the suit. An empty one
+// takes nothing: its first card comes from the stock. Its cards are done.
+func GolfWasteStack(x, y float64) *Stack {
+	return &Stack{Kind: GolfWaste, X: x, Y: y, MaxAccept: 1, Foundation: true,
+		accept: func(s *Stack, cards []Card) bool {
+			return len(s.Cards) > 0 && onTop(s, cards, upOrDown, nil)
 		}}
 }

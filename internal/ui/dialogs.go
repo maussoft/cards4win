@@ -71,7 +71,11 @@ func (a *App) showStatistics() {
 	}
 	rows := len(solitaire.Variants)
 	height := pad + head + rows*row + 14 + 26 + pad
-	wnd := newModal(a.wnd, ui.OptsModal().Title("Statistics").Size(ui.Dpi(width, height)))
+	title := "Statistics"
+	if a.cfg.Player > 1 {
+		title += fmt.Sprintf(" of Player %d", a.cfg.Player)
+	}
+	wnd := newModal(a.wnd, ui.OptsModal().Title(title).Size(ui.Dpi(width, height)))
 	buttonY := height - pad - 26
 	reset := ui.NewButton(wnd, ui.OptsButton().Text("&Reset").Position(ui.Dpi(pad, buttonY)).Width(ui.DpiX(80)))
 	closeBtn := ui.NewButton(wnd, ui.OptsButton().Text("Close").Position(ui.Dpi(width-pad-80, buttonY)).Width(ui.DpiX(80)).
@@ -87,9 +91,11 @@ func (a *App) showStatistics() {
 		a.saveStats()
 		// The game on the table counts again from its next move.
 		a.counted = false
-		for name, saved := range a.cfg.Games {
-			saved.Counted = false
-			a.cfg.Games[name] = saved
+		for _, v := range solitaire.Variants {
+			if saved, ok := a.cfg.Games[a.cfg.GameKey(v.Name)]; ok {
+				saved.Counted = false
+				a.cfg.Games[a.cfg.GameKey(v.Name)] = saved
+			}
 		}
 		wnd.Hwnd().InvalidateRect(nil, true)
 	})

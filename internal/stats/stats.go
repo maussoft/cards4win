@@ -5,6 +5,7 @@ package stats
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 
@@ -34,10 +35,23 @@ func (r Record) Percent() int {
 // Stats holds a record for every variant, by its name.
 type Stats map[string]*Record
 
-// Load reads the statistics; without a readable file there are none.
-func Load(dir string) Stats {
+// fileOf is the file of the statistics of a player, from 1. The first
+// player has the statistics of the versions without players.
+func fileOf(player int) string {
+	if player <= 1 {
+		return file
+	}
+	return fmt.Sprintf("statistics-%d.json", player)
+}
+
+// Load reads the statistics of the first player; without a readable file
+// there are none.
+func Load(dir string) Stats { return LoadPlayer(dir, 1) }
+
+// LoadPlayer reads the statistics of a player, from 1.
+func LoadPlayer(dir string, player int) Stats {
 	s := Stats{}
-	if data, err := os.ReadFile(filepath.Join(dir, file)); err == nil && json.Unmarshal(data, &s) != nil {
+	if data, err := os.ReadFile(filepath.Join(dir, fileOf(player))); err == nil && json.Unmarshal(data, &s) != nil {
 		return Stats{}
 	}
 	for name, r := range s {
@@ -48,8 +62,11 @@ func Load(dir string) Stats {
 	return s
 }
 
-// Save writes the statistics.
-func (s Stats) Save(dir string) error { return config.Write(dir, file, s) }
+// Save writes the statistics of the first player.
+func (s Stats) Save(dir string) error { return s.SavePlayer(dir, 1) }
+
+// SavePlayer writes the statistics of a player, from 1.
+func (s Stats) SavePlayer(dir string, player int) error { return config.Write(dir, fileOf(player), s) }
 
 // Of returns the record of a variant.
 func (s Stats) Of(variant string) Record {

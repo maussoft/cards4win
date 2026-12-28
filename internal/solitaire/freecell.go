@@ -5,9 +5,16 @@ package solitaire
 // collect the suits.
 func FreeCell() *Variant {
 	return &Variant{
-		Name:  "freecell",
-		Title: "FreeCell",
-		Decks: 1,
+		Name:    "freecell",
+		Title:   "FreeCell",
+		Group:   "FreeCell",
+		Decks:   1,
+		Windows: true,
+		Rules: `FreeCell came with Windows as well. It is known for game 11982, which cannot be won.
+
+All cards are open in eight columns, on which you build down in turns of red and black. The four cells in the upper left corner hold one card each, and the four stacks in the upper right corner collect a suit each, from the ace up.
+
+Only the top card of a column moves: to another column, to a cell or to its suit. Any card goes on an empty column. A run of cards moves in one go when there are enough empty cells and columns to move it card by card.`,
 		layout: func() []*Stack {
 			var stacks []*Stack
 			for x := range 4 {
@@ -56,23 +63,21 @@ func FreeCell() *Variant {
 		},
 		// A card goes up by itself when no card can need it any more: when
 		// the cards of the other colour that could lie on it are up as well.
-		auto: func(g *Game) (Move, bool) {
+		// That is the rule of the FreeCell of Windows.
+		safe: func(g *Game, c Card) bool {
+			if c.Rank <= 2 {
+				return true
+			}
 			up := map[Suit]int{}
 			for _, i := range g.Of(Ace) {
 				if top, ok := g.Stacks[i].Top(); ok {
 					up[top.Suit] = top.Rank
 				}
 			}
-			safe := func(c Card) bool {
-				if c.Rank <= 2 {
-					return true
-				}
-				if c.Red() {
-					return min(up[Clubs], up[Spades]) >= c.Rank-1
-				}
-				return min(up[Diamonds], up[Hearts]) >= c.Rank-1
+			if c.Red() {
+				return min(up[Clubs], up[Spades]) >= c.Rank-1
 			}
-			return g.lowestUp(append(append([]int{}, g.Of(Free)...), g.Of(FreeKing)...), safe)
+			return min(up[Diamonds], up[Hearts]) >= c.Rank-1
 		},
 	}
 }

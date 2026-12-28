@@ -29,4 +29,20 @@ func TestSaveAndLoad(t *testing.T) {
 	if got := Load(dir); got.Variant != "klondike-1" || got.Back != "blue" || got.Games == nil || got.Width != 0 || got.Animate || !got.AutoMoves {
 		t.Fatalf("with values out of range: %+v", got)
 	}
+	// A file of a version without the newer options gets their defaults.
+	os.WriteFile(filepath.Join(dir, "settings.json"), []byte(`{"variant":"freecell","autoMoves":false,"player":9}`), 0o600)
+	if got := Load(dir); got.AutoMoves || !got.Party || !got.Sound || !got.StatusBar || !got.Confirm || got.Player != 1 || got.Daily == nil {
+		t.Fatalf("an older file: %+v", got)
+	}
+}
+
+func TestKeys(t *testing.T) {
+	s := Default()
+	if s.GameKey("freecell") != "freecell" || s.DailyKey("2026-12-28") != "1/2026-12-28" {
+		t.Error("the first player")
+	}
+	s.Player = 3
+	if s.GameKey("freecell") != "freecell/3" || s.DailyKey("2026-12-28") != "3/2026-12-28" {
+		t.Error("the third player")
+	}
 }

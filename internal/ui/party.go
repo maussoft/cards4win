@@ -29,7 +29,7 @@ const partyTime = 3200.0
 // startParty starts the celebration, or tells at once that the game is won
 // when nothing moves by itself.
 func (a *App) startParty() {
-	if !a.cfg.Animate || a.lay == nil {
+	if !a.cfg.Party || a.lay == nil {
 		a.wnd.Hwnd().PostMessage(wmParty, 0, 0)
 		return
 	}

@@ -363,5 +363,12 @@ func (p *picture) blend(hdc uintptr, dst, src win.RECT) {
 		p.dc, uintptr(src.Left), uintptr(src.Top), uintptr(src.Right-src.Left), uintptr(src.Bottom-src.Top), blendAlpha)
 }
 
+// blendAlpha draws a part of the picture like blend, and see-through as
+// alpha says, from 0 to 255.
+func (p *picture) blendAlpha(hdc uintptr, dst, src win.RECT, alpha byte) {
+	procGdiAlphaBlend.Call(hdc, uintptr(dst.Left), uintptr(dst.Top), uintptr(dst.Right-dst.Left), uintptr(dst.Bottom-dst.Top),
+		p.dc, uintptr(src.Left), uintptr(src.Top), uintptr(src.Right-src.Left), uintptr(src.Bottom-src.Top), 0x01000000|uintptr(alpha)<<16)
+}
+
 // dpi scales a number of pixels at 96 dpi to the screen.
 func dpi(px int) int32 { return int32(ui.DpiX(px)) }
