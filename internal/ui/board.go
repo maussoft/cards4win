@@ -46,9 +46,13 @@ type sprite struct {
 	// When it leaves and how long it takes, in milliseconds. A card that
 	// lies still has no time to take.
 	start, dur float64
-	placed     bool // it has been on the table
-	closed     bool // it shows its back until it leaves: it waits to be dealt
-	away       bool // it has flown off, after the game was won
+	// Where it lay when it was sent on its way: until it leaves it is drawn
+	// there among the cards of that stack, in the order they had.
+	zStack, zIndex int
+	stay           bool // it goes to another place in the same stack
+	placed         bool // it has been on the table
+	closed         bool // it shows its back until it leaves: it waits to be dealt
+	away           bool // it has flown off, after the game was won
 }
 
 // dragging is what the mouse holds.
@@ -224,7 +228,7 @@ func (a *App) arrange(animate bool, delay float64) {
 			sp := &a.sprites[card.ID]
 			at := a.lay.Card(stack, index)
 			tx, ty := float64(at.X), float64(at.Y)
-			from := sp.stack
+			from, fromIndex := sp.stack, sp.index
 			sp.card, sp.stack, sp.index = card, stack, index
 			switch {
 			case !animate || !sp.placed:
@@ -232,14 +236,29 @@ func (a *App) arrange(animate bool, delay float64) {
 			case sp.tx == tx && sp.ty == ty && (sp.dur > 0 || sp.x == tx && sp.y == ty):
 				// It lies there, or is on its way.
 			default:
-				r := route{from, stack}
-				n, ok := routes[r]
-				if !ok {
-					n = len(routes)
-					routes[r] = n
+				moving := sp.dur > 0
+				if !moving {
+					sp.zStack, sp.zIndex, sp.stay = from, fromIndex, from == stack
+				} else {
+					sp.stay = sp.stay && from == stack
+				}
+				start := now + delay
+				if !sp.stay {
+					// Cards that close up in their stack go with the move
+					// that made them do so; the others take turns.
+					r := route{from, stack}
+					n, ok := routes[r]
+					if !ok {
+						n = len(routes)
+						routes[r] = n
+					}
+					start += float64(n) * routeStep
+				}
+				if moving && sp.start <= now {
+					start = now // it is in the air: it does not stop there
 				}
 				sp.fx, sp.fy, sp.tx, sp.ty = sp.x, sp.y, tx, ty
-				sp.start, sp.dur = now+delay+float64(n)*routeStep, glideTime
+				sp.start, sp.dur = start, glideTime
 			}
 		}
 	}
@@ -441,8 +460,21 @@ func (a *App) drawCards(hdc uintptr, clip win.RECT) {
 			}
 		}
 	}
-	// A card that left later lands on the cards that left before it.
-	sort.SliceStable(flying, func(i, j int) bool { return flying[i].start < flying[j].start })
+	// A card that waits lies where it lay, in the order that it had there.
+	// Cards that close up in their stack stay under those that leave it,
+	// and a card that left later lands on the cards that left before it.
+	sort.SliceStable(waiting, func(i, j int) bool {
+		if waiting[i].zStack != waiting[j].zStack {
+			return waiting[i].zStack < waiting[j].zStack
+		}
+		return waiting[i].zIndex < waiting[j].zIndex
+	})
+	sort.SliceStable(flying, func(i, j int) bool {
+		if flying[i].stay != flying[j].stay {
+			return flying[i].stay
+		}
+		return flying[i].start < flying[j].start
+	})
 	for _, sp := range append(waiting, flying...) {
 		a.cell(hdc, clip, a.face(sp), sp.x, sp.y)
 	}
