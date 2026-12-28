@@ -58,6 +58,9 @@ var (
 	procSetBkColor             = gdi32.NewProc("SetBkColor")
 	procSetBkMode              = gdi32.NewProc("SetBkMode")
 	procCreateSolidBrush       = gdi32.NewProc("CreateSolidBrush")
+	procCreatePen              = gdi32.NewProc("CreatePen")
+	procGetStockObject         = gdi32.NewProc("GetStockObject")
+	procPolygon                = gdi32.NewProc("Polygon")
 
 	procShellExecuteW = shell32.NewProc("ShellExecuteW")
 

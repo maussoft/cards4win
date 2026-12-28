@@ -6,16 +6,16 @@ import "fmt"
 // build down in turns of red and black, a stock that is turned over one or
 // three cards at a time, and four stacks that collect the suits.
 func Klondike(draw int) *Variant {
-	title := "Solitaire, Draw One"
+	title := "Klondike, Draw One"
 	if draw == 3 {
-		title = "Solitaire, Draw Three"
+		title = "Klondike, Draw Three"
 	}
 	return &Variant{
 		Name:    fmt.Sprintf("klondike-%d", draw),
 		Title:   title,
-		Group:   "Solitaire",
+		Group:   "Klondike",
 		Decks:   1,
-		Windows: true,
+		WinRate: map[int]float64{1: 0.35, 3: 0.2}[draw],
 		Redeal:  true,
 		Rules: fmt.Sprintf(`Most people know Klondike as Solitaire, the name that it has in Windows.
 

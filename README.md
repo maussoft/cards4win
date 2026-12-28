@@ -13,13 +13,15 @@ games of Windows and seven more from
 menu bar. There are no ads, no account, no levels and no coins, and nothing is
 sent anywhere.
 
-![Solitaire in cards4win](screenshot.png)
+![Klondike in cards4win](screenshot.png)
 
 ## Features
 
-- 13 games: Solitaire (Klondike) with one or three cards from the stock, Pas
-  Seul, Yukon, FreeCell, Eight Off, Baker's Dozen, Fortress, Spider with one,
-  two or four suits, Carpet and Golf. The Game menu has them by family.
+- 13 games: Klondike (the Solitaire of Windows) with one or three cards from
+  the stock, Pas Seul, Yukon, FreeCell, Eight Off, Baker's Dozen, Fortress,
+  Spider with one, two or four suits, Carpet and Golf. Select Game (F3) lists
+  them by family with about how often a game can be won, and the games that
+  you mark with a star come first. The Game menu has them by family as well.
 - Drag cards with the mouse. A double click or a right click puts a card
   away, and a click on the stock or the space bar deals.
 - Undo and redo without a limit, back to the first card, and Restart Game to
@@ -34,7 +36,7 @@ sent anywhere.
   suit of Spider always leaves the table.
 - Closed cards turn over by themselves, or with a click when Options, Turn
   Cards Automatically is off.
-- Every deal has a number, from 1 to 1000000. Game, Select Game deals a number
+- Every deal has a number, from 1 to 1000000. Game, Game Number deals a number
   again, so you can retry a game or give its number to someone else. The
   numbers of FreeCell are those of the FreeCell of Windows: game 1 is the
   same game there, and so is every other one. Every number deals the same
@@ -68,7 +70,7 @@ kind of program.
 
 ## The games
 
-### Solitaire
+### Klondike
 
 Seven columns that build down in turns of red and black, and four stacks that
 collect a suit from the ace up. An empty column takes a king. A click on the
@@ -78,12 +80,12 @@ top.
 
 ### Pas Seul
 
-Solitaire with one pass through the stock, one card at a time, and six
+Klondike with one pass through the stock, one card at a time, and six
 columns. Any card goes on an empty column.
 
 ### Yukon
 
-Looks like Solitaire, but all cards are dealt at the start and there is no
+Looks like Klondike, but all cards are dealt at the start and there is no
 stock. Any open card can move to another column with all cards on it, also
 when those are not in order. An empty column takes a king.
 
@@ -140,9 +142,6 @@ stuck. There is no redeal.
 | H                   | Hint, again for the next one              |
 | P                   | Pause                                     |
 | Space or D          | Deal from the stock                       |
-| Ctrl+1, Ctrl+2      | Solitaire, draw one or draw three         |
-| Ctrl+3              | FreeCell                                  |
-| Ctrl+4 to Ctrl+6    | Spider with one, two or four suits        |
 | F4                  | Statistics                                |
 | F7                  | Automatic moves on or off                 |
 | F11                 | Full screen                               |

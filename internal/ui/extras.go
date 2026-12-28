@@ -311,7 +311,6 @@ var keys = [][2]string{
 	{"Space or D", "Deal from the stock"},
 	{"F7", "Automatic moves on or off"},
 	{"F11", "Full screen"},
-	{"Ctrl+1 to Ctrl+6", "The games of Windows"},
 	{"Esc", "Let go of the cards, or leave full screen"},
 	{"F1", "Keys"},
 }

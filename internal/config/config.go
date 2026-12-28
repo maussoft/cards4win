@@ -38,6 +38,9 @@ type Settings struct {
 
 	// Games holds the game that was left of every variant, by GameKey.
 	Games map[string]Saved `json:"games"`
+	// Favorites are the names of the games that come first in the list of
+	// games.
+	Favorites []string `json:"favorites"`
 	// Daily holds what became of the Solitaire of the Day, by DailyKey:
 	// "played" or "won".
 	Daily map[string]string `json:"daily"`

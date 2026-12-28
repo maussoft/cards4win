@@ -30,6 +30,7 @@ const (
 	cmdNew uint16 = 0x9000 + iota
 	cmdRestart
 	cmdSelect
+	cmdNumber
 	cmdDaily
 	cmdUndo
 	cmdRedo
@@ -140,7 +141,7 @@ func Run(version string, opts Options) int {
 
 // groupTitles are the families of games as they are in the Game menu.
 var groupTitles = map[string]string{
-	"Solitaire": "So&litaire", "FreeCell": "&FreeCell", "Open Games": "&Open Games",
+	"Klondike": "&Klondike", "FreeCell": "&FreeCell", "Open Games": "&Open Games",
 	"Spider": "Sp&ider", "More Games": "&More Games",
 }
 
@@ -169,6 +170,7 @@ func buildMenu() win.HMENU {
 		cmdNew, "&New Game\tF2",
 		cmdRestart, "&Restart Game\tCtrl+R",
 		cmdSelect, "&Select Game...\tF3",
+		cmdNumber, "Game Nu&mber...",
 		cmdDaily, "Solitaire of the &Day...",
 		nil,
 		cmdUndo, "&Undo\tCtrl+Z",
@@ -178,20 +180,14 @@ func buildMenu() win.HMENU {
 		cmdPause, "&Pause\tP",
 		nil,
 	}
-	// The games in a menu for each family. The games of Windows have a key.
-	key := 0
+	// The games in a menu for each family.
 	for _, group := range solitaire.Groups {
 		var items []any
 		for i, v := range solitaire.Variants {
 			if v.Group != group {
 				continue
 			}
-			title := strings.ReplaceAll(v.Title, "&", "&&")
-			if v.Windows {
-				key++
-				title += fmt.Sprintf("\tCtrl+%d", key)
-			}
-			items = append(items, cmdVariant+uint16(i), title)
+			items = append(items, cmdVariant+uint16(i), strings.ReplaceAll(v.Title, "&", "&&"))
 		}
 		game = append(game, popup("", items...), groupTitles[group])
 	}
@@ -248,13 +244,6 @@ func accelerators() win.HACCEL {
 		{FVirt: co.ACCELF_VIRTKEY, Key: co.VK_F7, Cmd: cmdAutoToggle},
 		{FVirt: co.ACCELF_VIRTKEY, Key: co.VK_F11, Cmd: cmdFullScreen},
 		{FVirt: co.ACCELF_VIRTKEY, Key: co.VK_F1, Cmd: cmdKeys},
-	}
-	key := 0
-	for i, v := range solitaire.Variants {
-		if v.Windows && key < 9 {
-			keys = append(keys, win.ACCEL{FVirt: ctrl, Key: co.VK('1' + key), Cmd: cmdVariant + uint16(i)})
-			key++
-		}
 	}
 	h, _ := win.CreateAcceleratorTable(keys...)
 	return h
@@ -323,6 +312,7 @@ func (a *App) events() {
 		cmdNew:        func() { a.newGame(0) },
 		cmdRestart:    a.restart,
 		cmdSelect:     a.selectGame,
+		cmdNumber:     a.gameNumber,
 		cmdDaily:      a.showDaily,
 		cmdUndo:       a.undo,
 		cmdRedo:       a.redoMove,

@@ -5,10 +5,11 @@ package solitaire
 // column.
 func PasSeul() *Variant {
 	return &Variant{
-		Name:  "pas-seul",
-		Title: "Pas Seul",
-		Group: "Solitaire",
-		Decks: 1,
+		Name:    "pas-seul",
+		Title:   "Pas Seul",
+		Group:   "Klondike",
+		Decks:   1,
+		WinRate: 0.1,
 		Rules: `Pas Seul is Klondike with one pass through the stock. The name is that of a dance for one person.
 
 Click the stock in the upper left corner to turn a card over onto the waste. Only the top card of the waste can be taken, to its suit or to one of the six columns. On the columns you build down in turns of red and black. The four stacks at the top collect a suit each, from the ace up to the king.

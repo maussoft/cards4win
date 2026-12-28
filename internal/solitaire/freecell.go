@@ -9,7 +9,7 @@ func FreeCell() *Variant {
 		Title:   "FreeCell",
 		Group:   "FreeCell",
 		Decks:   1,
-		Windows: true,
+		WinRate: 0.33,
 		Rules: `FreeCell came with Windows as well. It is known for game 11982, which cannot be won.
 
 All cards are open in eight columns, on which you build down in turns of red and black. The four cells in the upper left corner hold one card each, and the four stacks in the upper right corner collect a suit each, from the ace up.

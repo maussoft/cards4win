@@ -37,9 +37,9 @@ type Variant struct {
 	Title string // as in the menu
 	Group string // the family of games that it is in the menu with
 	Decks int    // of 52 cards
-	// Windows tells that the game came with Windows: it has a key of its
-	// own in the menu.
-	Windows bool
+	// WinRate is about how many of the games a good player wins, from 0
+	// to 1, for the list of games.
+	WinRate float64
 	// Redeal tells that a click on the empty stock turns the waste over.
 	Redeal bool
 	// Rules tells how the game is played, in a few paragraphs of plain
@@ -74,7 +74,7 @@ var Variants = []*Variant{
 }
 
 // Groups are the families of games, in the order of the menu.
-var Groups = []string{"Solitaire", "FreeCell", "Open Games", "Spider", "More Games"}
+var Groups = []string{"Klondike", "FreeCell", "Open Games", "Spider", "More Games"}
 
 // Find returns the variant of a name, or nil.
 func Find(name string) *Variant {

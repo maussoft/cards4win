@@ -18,7 +18,7 @@ func SpiderGame(suits int) *Variant {
 		Title:   "Spider, " + names[suits],
 		Group:   "Spider",
 		Decks:   2,
-		Windows: true,
+		WinRate: map[int]float64{1: 0.67, 2: 0.2, 4: 0.05}[suits],
 		Rules: map[int]string{
 			1: `Spider is a game with two decks and one of the best known patience games. With one suit it is the easiest way to learn it.
 

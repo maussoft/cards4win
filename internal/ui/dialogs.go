@@ -16,10 +16,10 @@ import (
 	"github.com/rodrigocfd/windigo/win"
 )
 
-// selectGame asks for the number of a game and deals it. The same number
+// gameNumber asks for the number of a game and deals it. The same number
 // is the same game every time, in every variant its own.
-func (a *App) selectGame() {
-	wnd := newModal(a.wnd, ui.OptsModal().Title("Select Game").Size(ui.Dpi(270, 104)))
+func (a *App) gameNumber() {
+	wnd := newModal(a.wnd, ui.OptsModal().Title("Game Number").Size(ui.Dpi(270, 104)))
 	label := fmt.Sprintf("&Game number (1 to %d):", solitaire.MaxNumber)
 	ui.NewStatic(wnd, ui.OptsStatic().Text(label).Position(ui.Dpi(12, 12)).Size(ui.Dpi(246, 18)))
 	edit := ui.NewEdit(wnd, ui.OptsEdit().Text(strconv.Itoa(a.game.Number)).Position(ui.Dpi(12, 34)).

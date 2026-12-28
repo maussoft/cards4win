@@ -4,10 +4,11 @@ package solitaire
 // open, and any open card moves with the cards on it.
 func Yukon() *Variant {
 	return &Variant{
-		Name:  "yukon",
-		Title: "Yukon",
-		Group: "Solitaire",
-		Decks: 1,
+		Name:    "yukon",
+		Title:   "Yukon",
+		Group:   "Klondike",
+		Decks:   1,
+		WinRate: 0.04,
 		Rules: `Yukon looks like Klondike, but all cards are dealt at the start and there is no stock.
 
 On the seven columns you build down in turns of red and black. The four stacks at the top collect a suit each, from the ace up to the king.
