@@ -2,7 +2,7 @@
 
 package ui
 
-// Solitaire of the Day: a game for every day, the same for everybody, in a
+// Game of the Day: a game for every day, the same for everybody, in a
 // calendar that shows which days were played and won. The calendar is
 // painted by the window itself.
 
@@ -30,7 +30,7 @@ func (a *App) showDaily() {
 	const pad, cell, row, top = 16, 40, 30, 74 // at 96 dpi
 	width := 2*pad + 7*cell
 	height := top + 6*row + 132
-	wnd := newModal(a.wnd, ui.OptsModal().Title("Solitaire of the Day").Size(ui.Dpi(width, height)))
+	wnd := newModal(a.wnd, ui.OptsModal().Title("Game of the Day").Size(ui.Dpi(width, height)))
 
 	today := time.Now()
 	month := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.Local)
@@ -184,7 +184,7 @@ func (a *App) showDaily() {
 	}
 }
 
-// playDaily deals the Solitaire of the Day of a day. The game that is
+// playDaily deals the Game of the Day of a day. The game that is
 // left is kept, unless it is of the same game: then it is given up.
 func (a *App) playDaily(day string) {
 	v, number := solitaire.Daily(day)

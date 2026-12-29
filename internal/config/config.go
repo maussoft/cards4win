@@ -14,7 +14,7 @@ type Saved struct {
 	Game    string `json:"game"`            // the game as text: variant, number and moves
 	Seconds int    `json:"seconds"`         // how long it was played
 	Counted bool   `json:"counted"`         // it is in the statistics as a game played
-	Daily   string `json:"daily,omitempty"` // the day, like "2026-12-28", of a Solitaire of the Day
+	Daily   string `json:"daily,omitempty"` // the day, like "2026-12-28", of a Game of the Day
 	Demo    bool   `json:"demo,omitempty"`  // the demo played in it: it does not count as won
 }
 
@@ -38,10 +38,7 @@ type Settings struct {
 
 	// Games holds the game that was left of every variant, by GameKey.
 	Games map[string]Saved `json:"games"`
-	// Favorites are the names of the games that come first in the list of
-	// games.
-	Favorites []string `json:"favorites"`
-	// Daily holds what became of the Solitaire of the Day, by DailyKey:
+	// Daily holds what became of the Game of the Day, by DailyKey:
 	// "played" or "won".
 	Daily map[string]string `json:"daily"`
 

@@ -186,8 +186,10 @@ func themeControl(h win.HWND) {
 	cls, _ := h.GetClassName()
 	name := ""
 	switch cls {
-	case "Button", "ScrollBar":
+	case "Button", "ScrollBar", "SysListView32":
 		name = "DarkMode_Explorer"
+	case "SysHeader32":
+		name = "DarkMode_ItemsView"
 	case "Edit", "ComboBox":
 		name = "DarkMode_CFD"
 	default:

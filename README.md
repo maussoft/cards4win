@@ -20,8 +20,7 @@ sent anywhere.
 - 13 games: Klondike (the Solitaire of Windows) with one or three cards from
   the stock, Pas Seul, Yukon, FreeCell, Eight Off, Baker's Dozen, Fortress,
   Spider with one, two or four suits, Carpet and Golf. Select Game (F3) lists
-  them by family with about how often a game can be won, and the games that
-  you mark with a star come first. The Game menu has them by family as well.
+  them by family with about how often a game can be won.
 - Drag cards with the mouse. A double click or a right click puts a card
   away, and a click on the stock or the space bar deals.
 - Undo and redo without a limit, back to the first card, and Restart Game to
@@ -41,7 +40,7 @@ sent anywhere.
   numbers of FreeCell are those of the FreeCell of Windows: game 1 is the
   same game there, and so is every other one. Every number deals the same
   game as on acecardgames.com.
-- Solitaire of the Day: one game for every day, the same for everybody and the
+- Game of the Day: one game for every day, the same for everybody and the
   same as on acecardgames.com, in a calendar that shows the days you played and
   won.
 - A game that you leave is kept, one for each game, also when you close the
@@ -188,7 +187,7 @@ It runs on 64-bit Windows 10 and 11.
 ## Data
 
 Settings (the game, the options, the card back, the window position, the
-game in progress of each game and the days of the Solitaire of the Day) are in
+game in progress of each game and the days of the Game of the Day) are in
 `%APPDATA%\cards4win\settings.json`, and the statistics in `statistics.json`
 next to it. Players 2 to 4 have their statistics in `statistics-2.json` to
 `statistics-4.json`. A game is kept as its number and its moves, as one line of text.

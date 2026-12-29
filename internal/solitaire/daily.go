@@ -1,13 +1,13 @@
 package solitaire
 
-// dailyGames are the games of the Solitaire of the Day, in the order of
+// dailyGames are the games of the Game of the Day: the same fixed list as in
 // acecardgames, so that a day deals the same game there and here.
 var dailyGames = []string{
 	"klondike-3", "freecell", "bakers-dozen", "yukon", "carpet", "pas-seul",
 	"golf", "eight-off", "fortress", "spider-4", "spider-2", "spider-1",
 }
 
-// Daily returns the Solitaire of the Day of a day, written like
+// Daily returns the Game of the Day of a day, written like
 // "2026-12-28": the same game for everybody.
 func Daily(day string) (*Variant, int) {
 	// A hash of the day as acecardgames makes it, in JavaScript: there the

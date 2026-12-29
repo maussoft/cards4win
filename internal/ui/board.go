@@ -538,7 +538,7 @@ func (a *App) drawStatus(hdc uintptr) {
 	rc.Left, rc.Right = rc.Left+pad, rc.Right-pad
 	left := fmt.Sprintf("%s   Game %d", a.game.Variant.Title, a.game.Number)
 	if a.daily != "" {
-		left += "   Solitaire of the Day"
+		left += "   Game of the Day"
 	}
 	if a.cfg.Player > 1 {
 		left += fmt.Sprintf("   Player %d", a.cfg.Player)

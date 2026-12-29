@@ -5,7 +5,6 @@ package ui
 import (
 	"fmt"
 	"math/rand/v2"
-	"strings"
 	"syscall"
 	"time"
 
@@ -58,12 +57,8 @@ const (
 	cmdBack // and the ones after it, one for each of art.Backs
 )
 
-// cmdPlayer and the ones after it are one for each player, cmdVariant and
-// the ones after it one for each of solitaire.Variants.
-const (
-	cmdPlayer  = cmdBack + 8
-	cmdVariant = cmdPlayer + 8
-)
+// cmdPlayer and the ones after it are one for each player.
+const cmdPlayer = cmdBack + 8
 
 // The timers of the window.
 const (
@@ -86,7 +81,7 @@ type App struct {
 
 	game    *solitaire.Game
 	counted bool   // the game is in the statistics as a game played
-	daily   string // the day of the Solitaire of the Day that this game is, or ""
+	daily   string // the day of the Game of the Day that this game is, or ""
 	// The moves that undo took back, the last last: redo makes them again.
 	// Each is a move of the player with the moves that the game made after it.
 	redo [][]solitaire.Move
@@ -139,12 +134,6 @@ func Run(version string, opts Options) int {
 	return a.wnd.RunAsMain()
 }
 
-// groupTitles are the families of games as they are in the Game menu.
-var groupTitles = map[string]string{
-	"Klondike": "&Klondike", "FreeCell": "&FreeCell", "Open Games": "&Open Games",
-	"Spider": "Sp&ider", "More Games": "&More Games",
-}
-
 func buildMenu() win.HMENU {
 	bar, _ := win.CreateMenu()
 	popup := func(title string, items ...any) win.HMENU {
@@ -171,7 +160,7 @@ func buildMenu() win.HMENU {
 		cmdRestart, "&Restart Game\tCtrl+R",
 		cmdSelect, "&Select Game...\tF3",
 		cmdNumber, "Game Nu&mber...",
-		cmdDaily, "Solitaire of the &Day...",
+		cmdDaily, "Game of the &Day...",
 		nil,
 		cmdUndo, "&Undo\tCtrl+Z",
 		cmdRedo, "Red&o\tCtrl+Y",
@@ -179,19 +168,10 @@ func buildMenu() win.HMENU {
 		cmdDemo, "D&emo",
 		cmdPause, "&Pause\tP",
 		nil,
+		cmdStatistics, "S&tatistics...\tF4",
+		nil,
+		cmdExit, "E&xit",
 	}
-	// The games in a menu for each family.
-	for _, group := range solitaire.Groups {
-		var items []any
-		for i, v := range solitaire.Variants {
-			if v.Group != group {
-				continue
-			}
-			items = append(items, cmdVariant+uint16(i), strings.ReplaceAll(v.Title, "&", "&&"))
-		}
-		game = append(game, popup("", items...), groupTitles[group])
-	}
-	game = append(game, nil, cmdStatistics, "S&tatistics...\tF4", nil, cmdExit, "E&xit")
 	popup("&Game", game...)
 
 	var backs []any
@@ -353,9 +333,6 @@ func (a *App) events() {
 			a.wantSheet()
 		}
 	}
-	for i, v := range solitaire.Variants {
-		commands[cmdVariant+uint16(i)] = func() { a.setVariant(v) }
-	}
 	for id, fn := range commands {
 		on.WmCommandAccelMenu(id, func() {
 			a.endParty()
@@ -372,21 +349,6 @@ func (a *App) events() {
 
 func (a *App) updateMenu() {
 	m := a.menu
-	for i, v := range solitaire.Variants {
-		id := cmdVariant + uint16(i)
-		m.CheckMenuItemByCmd(false, id)
-		if v == a.game.Variant {
-			// The variants of a family are next to each other, in a menu.
-			first, last := i, i
-			for first > 0 && solitaire.Variants[first-1].Group == v.Group {
-				first--
-			}
-			for last+1 < len(solitaire.Variants) && solitaire.Variants[last+1].Group == v.Group {
-				last++
-			}
-			chooseItem(m, cmdVariant+uint16(first), cmdVariant+uint16(last), id)
-		}
-	}
 	chooseItem(m, cmdPlayer, cmdPlayer+config.Players-1, cmdPlayer+uint16(a.cfg.Player-1))
 	auto := cmdAutoOff
 	if a.cfg.AutoMoves {
