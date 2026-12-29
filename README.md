@@ -1,7 +1,8 @@
 # cards4win
 
-The card games of Windows, without ads, account or subscription: Solitaire,
-FreeCell and Spider in one small program. Written in Go with
+Thirteen classic solitaire card games for Windows, without ads, account or
+subscription: Solitaire, FreeCell and Spider as Windows had them, and seven
+more games, in one small program. Written in Go with
 [Windigo](https://github.com/rodrigocfd/windigo).
 
 Solitaire, FreeCell and Spider came with Windows up to Windows 7. Windows 8

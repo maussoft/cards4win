@@ -35,7 +35,7 @@ func showAbout(a *App) {
 	}
 	title := text(appName, 20, 34)
 	text(ver, 58, 20)
-	text("Solitaire, FreeCell and Spider for Windows.", 86, 20)
+	text("Thirteen classic solitaire card games for Windows.", 86, 20)
 	text(fmt.Sprintf("© %d %s (author: Maurits van der Schee)", max(time.Now().Year(), 2026), author), 114, 20)
 	text("Released under the MIT License.", 136, 20)
 
