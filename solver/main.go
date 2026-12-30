@@ -44,6 +44,8 @@ Commands:
 	stats     tell how many games were tried and won, per game
 	show      print the moves that win a game
 	verify    play every stored way to win again, to check it
+	pack      write the games that can be won, packed, without moves
+	daily     write a Game of the Day for every day, with a game that can be won
 	games     list the names of the games
 
 Run "solver help <command>" for the flags of a command.
@@ -60,6 +62,8 @@ var commands = []command{
 	{"stats", "[flags]", "Tells per game how many games were tried and how the searches ended.", statsCmd},
 	{"show", "[flags] <game> <number>", "Prints the moves that win a game, as a line that cards4win reads\n(with the moves that the game makes itself), or step by step.", showCmd},
 	{"verify", "[flags]", "Plays every stored way to win again and checks that it wins.", verifyCmd},
+	{"pack", "[flags]", "Writes the games that were won, without their moves, a line per game:\nthe name, how many games from game 1 the line covers (1000 is games 1\nto 1000), and a bitset of them in base64: a bit for every game, from the\nlowest bit of the first byte.", packCmd},
+	{"daily", "[flags]", "Writes the Game of the Day for every day to a list, a line per day: the\nday, the game and its number. The game is that of the Game of the Day of\ncards4win, the number one of that game that can be won (or that of\ncards4win when none is known). The days that are in the list already stay\nas they are, also when more games are won later: only missing days are\nadded.", dailyCmd},
 	{"games", "", "Lists the names of the games, as -games takes them.", gamesCmd},
 }
 
