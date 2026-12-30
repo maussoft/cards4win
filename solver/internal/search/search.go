@@ -132,6 +132,9 @@ func Solve(ctx context.Context, v *solitaire.Variant, number int, opt Options) (
 				res.Status, res.Game = Won, won
 				return res
 			}
+			if hopeless(c) {
+				continue
+			}
 			k := s.key(c)
 			if _, ok := s.seen[k]; ok {
 				continue
@@ -306,81 +309,4 @@ func fits(g *solitaire.Game, source, rest, amount int) bool {
 	s.Cards = s.Cards[:rest]
 	s.MaxAccept = amount
 	return s.Accepts(cards)
-}
-
-// score tells how good a game looks: cards that are done and stacks that
-// are empty are good, closed cards, cells in use and cards in the stock are
-// bad, and so is a long way to get there.
-func score(g *solitaire.Game, depth int) int {
-	spider := g.Variant.Decks == 2
-	golf := len(g.Of(solitaire.GolfWaste)) > 0
-	open := g.Variant.Group == "FreeCell" || g.Variant.Group == "Open Games"
-	n := -depth
-	for _, s := range g.Stacks {
-		switch {
-		case s.Foundation:
-			n += 100 * len(s.Cards)
-			continue
-		case s.Kind == solitaire.Free:
-			n -= 8 * len(s.Cards)
-			continue
-		case s.Kind == solitaire.Deck && golf:
-			// A card of the stock goes up with a click, but that is no
-			// progress: it is worth as much there as on the waste.
-			n -= 100 * len(s.Cards)
-			continue
-		case s.Kind == solitaire.Deck:
-			n -= 2 * len(s.Cards)
-			continue
-		case s.Kind == solitaire.Waste:
-			n -= 2 * len(s.Cards)
-			continue
-		case s.Kind == solitaire.Golf:
-			n -= 30 * len(s.Cards)
-			continue
-		case len(s.Cards) == 0:
-			n += 15
-			if spider {
-				n += 25
-			}
-			continue
-		}
-		if open {
-			// A card that lies on a lower card of its suit has to move
-			// before that one can go up. That counts in the games with
-			// open cards; in the others it leads the search astray.
-			low := [4]int{14, 14, 14, 14}
-			for _, c := range s.Cards {
-				if c.Rank > low[c.Suit] {
-					n -= 15
-				}
-				low[c.Suit] = min(low[c.Suit], c.Rank)
-			}
-		}
-		for i, c := range s.Cards {
-			if !c.Open {
-				n -= 25
-				if spider {
-					n -= 5 * (len(s.Cards) - i) // the deeper, the harder to get at
-				}
-				continue
-			}
-			if i == 0 {
-				if c.Rank == 13 {
-					n += 5 // a king at the bottom does not need to move again
-				}
-				continue
-			}
-			under := s.Cards[i-1]
-			if under.Open && under.Rank == c.Rank+1 {
-				n += 3
-				if under.Suit == c.Suit && spider {
-					n += 12 // a run of a suit, which Spider asks for
-				}
-			} else if spider && under.Open {
-				n -= 6 // a card that has to move before the one under it can
-			}
-		}
-	}
-	return n
 }

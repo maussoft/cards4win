@@ -39,6 +39,16 @@ only move cards about are not tried, like a run that goes from a card that it
 fits on to another one. The solver sees the closed cards, so it plays as if
 it can look under them.
 
+What looks best depends on the game. In all of them cards on the
+foundations count most. In Spider, runs of one suit, empty columns and few
+cards out of order count. In FreeCell and the open games, cards that lie on
+a lower card of their suit, or on the next card that a suit needs, count
+against, and in Pas Seul so do such cards on the waste, which is gone
+through once. In Golf a position is given up as soon as a card on a column
+can never be played: all cards one higher and one lower are gone. The
+weights are in `internal/search/heuristics.go`; `TestCalibrate` in
+`calibrate_test.go` tells how the solver does with other weights.
+
 The way to win that it finds is then made shorter, so that it is the most
 obvious one it can make of it: moves that lead back to a position that was
 there before are left out, and then every single move that the game can be
