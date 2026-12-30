@@ -574,6 +574,23 @@ func (a *App) boardEvents() {
 		}
 		return 0
 	})
+	// The back and forward buttons of the mouse, and those keys on a
+	// keyboard, undo and redo. Other commands, like the volume keys, go on
+	// to Windows.
+	main.Wm(co.WM_APPCOMMAND, func(p ui.Wm) uintptr {
+		cmd := ui.WmAppCommand{Raw: p}.AppCommand()
+		if cmd != co.APPCOMMAND_BROWSER_BACKWARD && cmd != co.APPCOMMAND_BROWSER_FORWARD {
+			return a.wnd.Hwnd().DefWindowProc(p.Msg, p.WParam, p.LParam)
+		}
+		if !a.skipParty() && !a.interrupt() && a.drag == nil {
+			if cmd == co.APPCOMMAND_BROWSER_BACKWARD {
+				a.undo()
+			} else {
+				a.redoMove()
+			}
+		}
+		return 1
+	})
 
 	on := a.tbl.On()
 	on.WmEraseBkgnd(func(_ ui.WmEraseBkgnd) int { return 1 })

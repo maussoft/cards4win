@@ -309,6 +309,8 @@ func gameKeys() [][2]string {
 		{"F4", t("Statistics")},
 		{t("%s+Z or Backspace", ctrl), t("Undo")},
 		{ctrl + "+Y", t("Redo")},
+		{t("Mouse back button"), t("Undo")},
+		{t("Mouse forward button"), t("Redo")},
 		{"H", t("Hint, again for the next one")},
 		{"P", t("Pause")},
 		{t("Space or D"), t("Deal from the stock")},
