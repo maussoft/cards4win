@@ -6,9 +6,9 @@ package ui
 // pause, full screen, the players, and the rules and keys under Help.
 
 import (
-	"fmt"
 	"image"
 
+	"github.com/maussoft/cards4win/internal/i18n"
 	"github.com/maussoft/cards4win/internal/solitaire"
 	"github.com/maussoft/cards4win/internal/stats"
 	"github.com/maussoft/cards4win/internal/table"
@@ -92,10 +92,10 @@ func (a *App) showHint() {
 // last move.
 func (a *App) noMoreMoves() {
 	if !a.canUndo() {
-		a.setNote("There is nothing to play here")
+		a.setNote(i18n.T("There is nothing to play here"))
 		return
 	}
-	if ret, _ := a.wnd.Hwnd().MessageBox("There are no more moves. Undo the last move?", "No More Moves",
+	if ret, _ := a.wnd.Hwnd().MessageBox(i18n.T("There are no more moves. Undo the last move?"), i18n.T("No More Moves"),
 		co.MB_YESNO|co.MB_ICONQUESTION); ret == co.ID_YES {
 		a.undo()
 	}
@@ -186,7 +186,7 @@ func (a *App) toggleDemo() {
 	a.demoRun, a.demoUsed = true, true
 	a.demoSeen = map[string]bool{a.game.Key(): true}
 	a.wnd.Hwnd().SetTimer(timerDemo, demoStep)
-	a.setNote("The demo plays: click or press a key to stop it")
+	a.setNote(i18n.T("The demo plays: click or press a key to stop it"))
 }
 
 // stopDemo stops the demo, and tells why when there is a reason.
@@ -198,7 +198,7 @@ func (a *App) stopDemo(reason string) {
 	a.wnd.Hwnd().KillTimer(timerDemo)
 	a.setNote("")
 	if reason != "" {
-		a.wnd.Hwnd().MessageBox(reason, "Demo", co.MB_OK|co.MB_ICONINFORMATION)
+		a.wnd.Hwnd().MessageBox(reason, i18n.T("Demo"), co.MB_OK|co.MB_ICONINFORMATION)
 	}
 }
 
@@ -210,7 +210,7 @@ func (a *App) demoMove() {
 	}
 	m, ok := a.game.DemoMove(a.demoSeen, a.autoMode())
 	if !ok {
-		a.stopDemo("The demo found no more moves.")
+		a.stopDemo(i18n.T("The demo found no more moves."))
 		return
 	}
 	a.play(m)
@@ -288,41 +288,52 @@ func (a *App) setPlayer(player int) {
 		a.stats = stats.Stats{}
 	}
 	a.open(a.game.Variant)
-	a.setNote(fmt.Sprintf("Player %d plays", player))
+	a.setNote(i18n.T("Player %d plays", player))
 }
 
 // ---- help ----
 
 // showRules tells how the game on the table is played.
 func (a *App) showRules() {
-	a.wnd.Hwnd().MessageBox(a.game.Variant.Rules, "Rules of "+a.game.Variant.Title, co.MB_OK|co.MB_ICONINFORMATION)
+	v := a.game.Variant
+	a.wnd.Hwnd().MessageBox(i18n.Rules(v.Name, v.Rules), i18n.T("Rules of %s", i18n.T(v.Title)), co.MB_OK|co.MB_ICONINFORMATION)
 }
 
-// keys are the keys of the game, for Help, Keys.
-var keys = [][2]string{
-	{"F2 or Ctrl+N", "New Game"},
-	{"Ctrl+R", "Restart Game"},
-	{"F3", "Select Game"},
-	{"F4", "Statistics"},
-	{"Ctrl+Z or Backspace", "Undo"},
-	{"Ctrl+Y", "Redo"},
-	{"H", "Hint, again for the next one"},
-	{"P", "Pause"},
-	{"Space or D", "Deal from the stock"},
-	{"F7", "Automatic moves on or off"},
-	{"F11", "Full screen"},
-	{"Esc", "Let go of the cards, or leave full screen"},
-	{"F1", "Keys"},
+// gameKeys are the keys of the game, for Help, Keys.
+func gameKeys() [][2]string {
+	t, ctrl := i18n.T, i18n.T("Ctrl")
+	return [][2]string{
+		{t("F2 or %s+N", ctrl), t("New Game")},
+		{ctrl + "+R", t("Restart Game")},
+		{"F3", t("Select Game")},
+		{"F4", t("Statistics")},
+		{t("%s+Z or Backspace", ctrl), t("Undo")},
+		{ctrl + "+Y", t("Redo")},
+		{"H", t("Hint, again for the next one")},
+		{"P", t("Pause")},
+		{t("Space or D"), t("Deal from the stock")},
+		{"F7", t("Automatic moves on or off")},
+		{"F11", t("Full screen")},
+		{t("Esc"), t("Let go of the cards, or leave full screen")},
+		{"F1", t("Keys")},
+	}
 }
 
 // showKeys lists the keys, in a table that the window paints itself.
 func (a *App) showKeys() {
-	const pad, row, left, right = 16, 22, 150, 260 // at 96 dpi
-	footer := "A double click or a right click puts a card away."
+	keys := gameKeys()
+	footer := i18n.T("A double click or a right click puts a card away.")
+	const pad, row = 16, 22 // at 96 dpi
+	left, right := 150, 260
+	for _, k := range keys {
+		left = max(left, measure(k[0])+16)
+		right = max(right, measure(k[1])+8)
+	}
+	right = max(right, measure(footer)-left+8)
 	width := 2*pad + left + right
 	height := pad + len(keys)*row + 12 + row + 14 + 26 + pad
-	wnd := newModal(a.wnd, ui.OptsModal().Title("Keys").Size(ui.Dpi(width, height)))
-	closeBtn := ui.NewButton(wnd, ui.OptsButton().Text("Close").Position(ui.Dpi(width-pad-80, height-pad-26)).Width(ui.DpiX(80)).
+	wnd := newModal(a.wnd, ui.OptsModal().Title(i18n.T("Keys")).Size(ui.Dpi(width, height)))
+	closeBtn := ui.NewButton(wnd, ui.OptsButton().Text(i18n.T("Close")).Position(ui.Dpi(width-pad-80, height-pad-26)).Width(ui.DpiX(80)).
 		CtrlId(uint16(co.ID_OK)).CtrlStyle(co.BS_DEFPUSHBUTTON))
 	closeBtn.On().BnClicked(func() { closeModal(wnd) })
 	wnd.On().WmCommandAccelMenu(uint16(co.ID_CANCEL), func() { closeModal(wnd) }) // Esc

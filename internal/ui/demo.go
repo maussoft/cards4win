@@ -16,6 +16,7 @@ const demoGame = "klondike-1_3907:" +
 func demoSettings() *config.Settings {
 	s := config.Default()
 	s.Variant = "klondike-1"
+	s.Language = "en" // the screenshot in the readme is English
 	s.Games[s.Variant] = config.Saved{Game: demoGame, Seconds: 164}
 	return s
 }

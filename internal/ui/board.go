@@ -8,12 +8,12 @@ package ui
 // The mouse takes cards off a stack and drops them on another.
 
 import (
-	"fmt"
 	"image"
 	"sort"
 	"time"
 
 	"github.com/maussoft/cards4win/internal/art"
+	"github.com/maussoft/cards4win/internal/i18n"
 	"github.com/maussoft/cards4win/internal/solitaire"
 	"github.com/maussoft/cards4win/internal/table"
 	"github.com/rodrigocfd/windigo/co"
@@ -442,7 +442,7 @@ func (a *App) draw(hdc uintptr, clip win.RECT) {
 		old := selectObject(hdc, a.statusFont)
 		procSetBkMode.Call(hdc, 1) // TRANSPARENT
 		setTextColor(hdc, statusText)
-		drawText(hdc, "Paused. Click or press a key to go on.", rc, dtCenter|dtVCenter|dtSingleLine)
+		drawText(hdc, i18n.T("Paused. Click or press a key to go on."), rc, dtCenter|dtVCenter|dtSingleLine)
 		selectObject(hdc, old)
 	case a.game != nil && a.lay != nil && a.pic != nil:
 		a.drawCards(hdc, clip)
@@ -536,14 +536,14 @@ func (a *App) drawStatus(hdc uintptr) {
 	defer selectObject(hdc, old)
 	pad := dpi(12)
 	rc.Left, rc.Right = rc.Left+pad, rc.Right-pad
-	left := fmt.Sprintf("%s   Game %d", a.game.Variant.Title, a.game.Number)
+	left := i18n.T(a.game.Variant.Title) + "   " + i18n.T("Game %d", a.game.Number)
 	if a.daily != "" {
-		left += "   Game of the Day"
+		left += "   " + i18n.T("Game of the Day")
 	}
 	if a.cfg.Player > 1 {
-		left += fmt.Sprintf("   Player %d", a.cfg.Player)
+		left += "   " + i18n.T("Player %d", a.cfg.Player)
 	}
-	right := fmt.Sprintf("Moves: %d      Time: %s", a.game.Count(), clockText(a.seconds()))
+	right := i18n.T("Moves: %d", a.game.Count()) + "      " + i18n.T("Time: %s", clockText(a.seconds()))
 	setTextColor(hdc, statusText)
 	drawText(hdc, left, rc, dtVCenter)
 	drawText(hdc, right, rc, dtVCenter|dtRight)
@@ -738,7 +738,7 @@ func (a *App) click(stack int) {
 	if !a.play(solitaire.Move{Action: solitaire.Click, Stack: stack}) {
 		if note := a.game.Refused(stack); note != "" {
 			a.playSound(soundRefused)
-			a.setNote(note)
+			a.setNote(i18n.T(note))
 		}
 	}
 }

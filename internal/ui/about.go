@@ -8,12 +8,12 @@ package ui
 // Esc, Enter or the window's close button close it.
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/maussoft/cards4win/internal/i18n"
 	"github.com/maussoft/cards4win/internal/update"
 	"github.com/rodrigocfd/windigo/co"
 	"github.com/rodrigocfd/windigo/ui"
@@ -23,21 +23,27 @@ import (
 func closeModal(wnd *ui.Modal) { wnd.Hwnd().SendMessage(co.WM_CLOSE, 0, 0) }
 
 func showAbout(a *App) {
-	wnd := newModal(a.wnd, ui.OptsModal().Title("About "+appName).Size(ui.Dpi(460, 190)))
+	ver := i18n.T("Version %s", a.version)
+	if !update.IsRelease(a.version) {
+		ver = i18n.T("Development build (%s)", a.version)
+	}
+	description := i18n.T("Thirteen classic solitaire card games for Windows.")
+	copyright := i18n.T("© %d %s (author: Maurits van der Schee)", max(time.Now().Year(), 2026), author)
+	license := i18n.T("Released under the MIT License.")
 	x, w := 124, 320
+	for _, s := range []string{ver, description, copyright, license} {
+		w = max(w, measure(s)+16)
+	}
+	wnd := newModal(a.wnd, ui.OptsModal().Title(i18n.T("About %s", appName)).Size(ui.Dpi(x+w+16, 190)))
 	text := func(t string, y, h int) *ui.Static {
 		return ui.NewStatic(wnd, ui.OptsStatic().Text(t).Position(ui.Dpi(x, y)).Size(ui.Dpi(w, h)).
 			CtrlStyle(co.SS_LEFT|co.SS_NOPREFIX))
 	}
-	ver := "Version " + a.version
-	if !update.IsRelease(a.version) {
-		ver = "Development build (" + a.version + ")"
-	}
 	title := text(appName, 20, 34)
 	text(ver, 58, 20)
-	text("Thirteen classic solitaire card games for Windows.", 86, 20)
-	text(fmt.Sprintf("© %d %s (author: Maurits van der Schee)", max(time.Now().Year(), 2026), author), 114, 20)
-	text("Released under the MIT License.", 136, 20)
+	text(description, 86, 20)
+	text(copyright, 114, 20)
+	text(license, 136, 20)
 
 	wnd.On().WmCommandAccelMenu(uint16(co.ID_OK), func() { closeModal(wnd) })     // Enter
 	wnd.On().WmCommandAccelMenu(uint16(co.ID_CANCEL), func() { closeModal(wnd) }) // Esc

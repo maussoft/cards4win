@@ -6,10 +6,10 @@ package ui
 // game to deal, and the statistics.
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 
+	"github.com/maussoft/cards4win/internal/i18n"
 	"github.com/maussoft/cards4win/internal/solitaire"
 	"github.com/rodrigocfd/windigo/co"
 	"github.com/rodrigocfd/windigo/ui"
@@ -19,14 +19,16 @@ import (
 // gameNumber asks for the number of a game and deals it. The same number
 // is the same game every time, in every variant its own.
 func (a *App) gameNumber() {
-	wnd := newModal(a.wnd, ui.OptsModal().Title("Game Number").Size(ui.Dpi(270, 104)))
-	label := fmt.Sprintf("&Game number (1 to %d):", solitaire.MaxNumber)
-	ui.NewStatic(wnd, ui.OptsStatic().Text(label).Position(ui.Dpi(12, 12)).Size(ui.Dpi(246, 18)))
+	label := i18n.T("&Game number (1 to %d):", solitaire.MaxNumber)
+	dealExtra := max(0, measure(i18n.T("Deal"))+24-80) // a wider button for a long word
+	width := max(270, measure(label)+28, 200+dealExtra)
+	wnd := newModal(a.wnd, ui.OptsModal().Title(i18n.T("Game Number")).Size(ui.Dpi(width, 104)))
+	ui.NewStatic(wnd, ui.OptsStatic().Text(label).Position(ui.Dpi(12, 12)).Size(ui.Dpi(width-24, 18)))
 	edit := ui.NewEdit(wnd, ui.OptsEdit().Text(strconv.Itoa(a.game.Number)).Position(ui.Dpi(12, 34)).
-		Width(ui.DpiX(246)).CtrlStyle(co.ES_AUTOHSCROLL|co.ES_NUMBER))
-	ok := ui.NewButton(wnd, ui.OptsButton().Text("Deal").Position(ui.Dpi(90, 68)).Width(ui.DpiX(80)).
+		Width(ui.DpiX(width-24)).CtrlStyle(co.ES_AUTOHSCROLL|co.ES_NUMBER))
+	ok := ui.NewButton(wnd, ui.OptsButton().Text(i18n.T("Deal")).Position(ui.Dpi(width-180-dealExtra, 68)).Width(ui.DpiX(80+dealExtra)).
 		CtrlId(uint16(co.ID_OK)).CtrlStyle(co.BS_DEFPUSHBUTTON))
-	cancel := ui.NewButton(wnd, ui.OptsButton().Text("Cancel").Position(ui.Dpi(178, 68)).Width(ui.DpiX(80)).
+	cancel := ui.NewButton(wnd, ui.OptsButton().Text(i18n.T("Cancel")).Position(ui.Dpi(width-92, 68)).Width(ui.DpiX(80)).
 		CtrlId(uint16(co.ID_CANCEL)))
 	cancel.On().BnClicked(func() { closeModal(wnd) })
 	focus := func() {
@@ -41,7 +43,7 @@ func (a *App) gameNumber() {
 	ok.On().BnClicked(func() {
 		n, err := strconv.Atoi(strings.TrimSpace(edit.Text()))
 		if err != nil || n < 1 || n > solitaire.MaxNumber {
-			wnd.Hwnd().MessageBox(fmt.Sprintf("The games have the numbers 1 to %d.", solitaire.MaxNumber), appName, co.MB_OK|co.MB_ICONINFORMATION)
+			wnd.Hwnd().MessageBox(i18n.T("The games have the numbers 1 to %d.", solitaire.MaxNumber), appName, co.MB_OK|co.MB_ICONINFORMATION)
 			focus()
 			return
 		}
@@ -61,29 +63,35 @@ func (a *App) showStatistics() {
 		title string
 		width int // at 96 dpi
 	}{
-		{"Game", 150}, {"Played", 58}, {"Won", 52}, {"Win %", 56}, {"Streak", 56},
-		{"Best streak", 82}, {"Best time", 76}, {"Fewest moves", 96},
+		{i18n.T("Game"), 150}, {i18n.T("Played"), 58}, {i18n.T("Won"), 52}, {i18n.T("Win %"), 56}, {i18n.T("Streak"), 56},
+		{i18n.T("Best streak"), 82}, {i18n.T("Best time"), 76}, {i18n.T("Fewest moves"), 96},
+	}
+	for _, v := range solitaire.Variants {
+		columns[0].width = max(columns[0].width, measure(i18n.T(v.Title), true)+12)
 	}
 	const pad, row, head = 16, 24, 26
 	width := 2 * pad
-	for _, c := range columns {
-		width += c.width
+	for i := range columns {
+		columns[i].width = max(columns[i].width, measure(columns[i].title)+12)
+		width += columns[i].width
 	}
 	rows := len(solitaire.Variants)
 	height := pad + head + rows*row + 14 + 26 + pad
-	title := "Statistics"
+	title := i18n.T("Statistics")
 	if a.cfg.Player > 1 {
-		title += fmt.Sprintf(" of Player %d", a.cfg.Player)
+		title = i18n.T("Statistics of Player %d", a.cfg.Player)
 	}
 	wnd := newModal(a.wnd, ui.OptsModal().Title(title).Size(ui.Dpi(width, height)))
 	buttonY := height - pad - 26
-	reset := ui.NewButton(wnd, ui.OptsButton().Text("&Reset").Position(ui.Dpi(pad, buttonY)).Width(ui.DpiX(80)))
-	closeBtn := ui.NewButton(wnd, ui.OptsButton().Text("Close").Position(ui.Dpi(width-pad-80, buttonY)).Width(ui.DpiX(80)).
+	resetText := i18n.T("&Reset")
+	reset := ui.NewButton(wnd, ui.OptsButton().Text(resetText).Position(ui.Dpi(pad, buttonY)).
+		Width(ui.DpiX(max(80, measure(strings.Replace(resetText, "&", "", 1))+24))))
+	closeBtn := ui.NewButton(wnd, ui.OptsButton().Text(i18n.T("Close")).Position(ui.Dpi(width-pad-80, buttonY)).Width(ui.DpiX(80)).
 		CtrlId(uint16(co.ID_OK)).CtrlStyle(co.BS_DEFPUSHBUTTON))
 	closeBtn.On().BnClicked(func() { closeModal(wnd) })
 	wnd.On().WmCommandAccelMenu(uint16(co.ID_CANCEL), func() { closeModal(wnd) }) // Esc
 	reset.On().BnClicked(func() {
-		ret, _ := wnd.Hwnd().MessageBox("Set the statistics of all games back to zero?", appName, co.MB_YESNO|co.MB_ICONQUESTION|co.MB_DEFBUTTON2)
+		ret, _ := wnd.Hwnd().MessageBox(i18n.T("Set the statistics of all games back to zero?"), appName, co.MB_YESNO|co.MB_ICONQUESTION|co.MB_DEFBUTTON2)
 		if ret != co.ID_YES {
 			return
 		}
@@ -150,7 +158,7 @@ func (a *App) showStatistics() {
 		setTextColor(hdc, colors.text)
 		for i, v := range solitaire.Variants {
 			r := a.stats.Of(v.Name)
-			cells := []string{v.Title, strconv.Itoa(r.Played), strconv.Itoa(r.Won), "-", strconv.Itoa(r.Streak),
+			cells := []string{i18n.T(v.Title), strconv.Itoa(r.Played), strconv.Itoa(r.Won), "-", strconv.Itoa(r.Streak),
 				strconv.Itoa(r.BestStreak), "-", "-"}
 			if r.Played > 0 {
 				cells[3] = strconv.Itoa(r.Percent()) + "%"

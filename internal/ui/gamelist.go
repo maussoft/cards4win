@@ -11,6 +11,7 @@ import (
 	"slices"
 	"unsafe"
 
+	"github.com/maussoft/cards4win/internal/i18n"
 	"github.com/maussoft/cards4win/internal/solitaire"
 	"github.com/rodrigocfd/windigo/co"
 	"github.com/rodrigocfd/windigo/ui"
@@ -44,18 +45,25 @@ func listedGames() []*solitaire.Variant {
 
 // selectGame shows the list of games, and plays the one that is chosen.
 func (a *App) selectGame() {
-	const pad, width, height = 12, 400, 360 // at 96 dpi
+	const pad, height = 12, 360 // at 96 dpi
 	games := listedGames()
-	wnd := newModal(a.wnd, ui.OptsModal().Title("Select Game").Size(ui.Dpi(width, height)))
+	// The columns of the game and its family, wide enough for their names.
+	nameW, familyW, chanceW := 400-2*pad-4-20-100-90, 100, max(90, measure(i18n.T("Win chance"))+16)
+	for _, v := range games {
+		nameW = max(nameW, measure(i18n.T("%s (playing)", i18n.T(v.Title)))+16)
+		familyW = max(familyW, measure(i18n.T(v.Group))+16)
+	}
+	width := 2*pad + 4 + 20 + nameW + familyW + chanceW
+	wnd := newModal(a.wnd, ui.OptsModal().Title(i18n.T("Select Game")).Size(ui.Dpi(width, height)))
 	list := ui.NewListView(wnd, ui.OptsListView().
 		Position(ui.Dpi(pad, pad)).Size(ui.Dpi(width-2*pad, height-3*pad-26)).
 		CtrlStyle(co.LVS_REPORT|co.LVS_NOSORTHEADER|co.LVS_SHOWSELALWAYS|co.LVS_SINGLESEL).
 		CtrlExStyle(co.LVS_EX_FULLROWSELECT|co.LVS_EX_DOUBLEBUFFER).
 		WndExStyle(co.WS_EX_CLIENTEDGE))
 	buttonY := height - pad - 26
-	play := ui.NewButton(wnd, ui.OptsButton().Text("Play").Position(ui.Dpi(width-2*pad-160, buttonY)).Width(ui.DpiX(80)).
+	play := ui.NewButton(wnd, ui.OptsButton().Text(i18n.T("Play")).Position(ui.Dpi(width-2*pad-160, buttonY)).Width(ui.DpiX(80)).
 		CtrlId(uint16(co.ID_OK)).CtrlStyle(co.BS_DEFPUSHBUTTON))
-	cancel := ui.NewButton(wnd, ui.OptsButton().Text("Cancel").Position(ui.Dpi(width-pad-80, buttonY)).Width(ui.DpiX(80)).
+	cancel := ui.NewButton(wnd, ui.OptsButton().Text(i18n.T("Cancel")).Position(ui.Dpi(width-pad-80, buttonY)).Width(ui.DpiX(80)).
 		CtrlId(uint16(co.ID_CANCEL)))
 
 	var chosen *solitaire.Variant
@@ -80,18 +88,18 @@ func (a *App) selectGame() {
 			list.Hwnd().SendMessage(co.LVM_SETTEXTBKCOLOR, 0, win.LPARAM(colors.field))
 			list.Hwnd().SendMessage(co.LVM_SETTEXTCOLOR, 0, win.LPARAM(colors.text))
 		}
-		w := ui.DpiX(width - 2*pad - 4 - 20) // the border and room for a scroll bar
-		list.AddCol("Game", w-ui.DpiX(100+90))
-		list.AddCol("Family", ui.DpiX(100))
-		list.AddCol("Win chance", ui.DpiX(90))
+		// The border and room for a scroll bar are left over.
+		list.AddCol(i18n.T("Game"), ui.DpiX(nameW))
+		list.AddCol(i18n.T("Family"), ui.DpiX(familyW))
+		list.AddCol(i18n.T("Win chance"), ui.DpiX(chanceW))
 		current := 0
 		for i, v := range games {
-			name := v.Title
+			name := i18n.T(v.Title)
 			if v == a.game.Variant {
-				name += " (playing)"
+				name = i18n.T("%s (playing)", name)
 				current = i
 			}
-			list.AddItem(name, v.Group, fmt.Sprintf("%d%%", max(1, int(v.WinRate*100+0.5))))
+			list.AddItem(name, i18n.T(v.Group), fmt.Sprintf("%d%%", max(1, int(v.WinRate*100+0.5))))
 		}
 		// The game on the table is chosen. The message is sent here
 		// directly, as the Select and Focus of windigo panicked on its

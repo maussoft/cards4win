@@ -9,7 +9,9 @@ package ui
 import (
 	"fmt"
 	"time"
+	"unicode"
 
+	"github.com/maussoft/cards4win/internal/i18n"
 	"github.com/maussoft/cards4win/internal/solitaire"
 	"github.com/rodrigocfd/windigo/co"
 	"github.com/rodrigocfd/windigo/ui"
@@ -30,7 +32,7 @@ func (a *App) showDaily() {
 	const pad, cell, row, top = 16, 40, 30, 74 // at 96 dpi
 	width := 2*pad + 7*cell
 	height := top + 6*row + 132
-	wnd := newModal(a.wnd, ui.OptsModal().Title("Game of the Day").Size(ui.Dpi(width, height)))
+	wnd := newModal(a.wnd, ui.OptsModal().Title(i18n.T("Game of the Day")).Size(ui.Dpi(width, height)))
 
 	today := time.Now()
 	month := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.Local)
@@ -39,10 +41,10 @@ func (a *App) showDaily() {
 	prev := ui.NewButton(wnd, ui.OptsButton().Text("<").Position(ui.Dpi(pad, 12)).Width(ui.DpiX(32)))
 	next := ui.NewButton(wnd, ui.OptsButton().Text(">").Position(ui.Dpi(width-pad-32, 12)).Width(ui.DpiX(32)))
 	buttonY := height - pad - 26
-	play := ui.NewButton(wnd, ui.OptsButton().Text("&Play").Position(ui.Dpi(width-pad-3*80-16, buttonY)).Width(ui.DpiX(80)).
+	play := ui.NewButton(wnd, ui.OptsButton().Text(i18n.T("&Play")).Position(ui.Dpi(width-pad-3*80-16, buttonY)).Width(ui.DpiX(80)).
 		CtrlId(uint16(co.ID_OK)).CtrlStyle(co.BS_DEFPUSHBUTTON))
-	todayBtn := ui.NewButton(wnd, ui.OptsButton().Text("&Today").Position(ui.Dpi(width-pad-2*80-8, buttonY)).Width(ui.DpiX(80)))
-	closeBtn := ui.NewButton(wnd, ui.OptsButton().Text("Close").Position(ui.Dpi(width-pad-80, buttonY)).Width(ui.DpiX(80)).
+	todayBtn := ui.NewButton(wnd, ui.OptsButton().Text(i18n.T("&Today")).Position(ui.Dpi(width-pad-2*80-8, buttonY)).Width(ui.DpiX(80)))
+	closeBtn := ui.NewButton(wnd, ui.OptsButton().Text(i18n.T("Close")).Position(ui.Dpi(width-pad-80, buttonY)).Width(ui.DpiX(80)).
 		CtrlId(uint16(co.ID_CANCEL)))
 
 	// first is the day in the left top cell: the Monday on or before the
@@ -119,10 +121,10 @@ func (a *App) showDaily() {
 		}
 
 		setTextColor(hdc, colors.text)
-		drawText(hdc, month.Format("January 2006"), px(pad+40, 12, width-2*pad-80, 26), center)
+		drawText(hdc, monthTitle(month), px(pad+40, 12, width-2*pad-80, 26), center)
 		selectObject(hdc, normal)
 		setTextColor(hdc, colors.textDim)
-		for i, name := range []string{"Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"} {
+		for i, name := range []string{i18n.T("Mo"), i18n.T("Tu"), i18n.T("We"), i18n.T("Th"), i18n.T("Fr"), i18n.T("Sa"), i18n.T("Su")} {
 			drawText(hdc, name, px(pad+i*cell, 48, cell, 22), center)
 		}
 		for i := range 42 {
@@ -157,24 +159,25 @@ func (a *App) showDaily() {
 			box := px(x, y+4, 12, 12)
 			fillRect(hdc, &box, color)
 			setTextColor(hdc, colors.textDim)
-			drawText(hdc, text, px(x+18, y, 120, 20), dtVCenter|dtSingleLine)
+			drawText(hdc, text, px(x+18, y, width-pad-x-18, 20), dtVCenter|dtSingleLine)
 		}
-		legend(pad, wonColor, "Won")
-		legend(pad+70, playedColor, "Played, not won yet")
+		won := i18n.T("Won")
+		legend(pad, wonColor, won)
+		legend(pad+max(70, 18+measure(won)+16), playedColor, i18n.T("Played, not won yet"))
 		day, _ := time.ParseInLocation(dayFormat, selected, time.Local)
 		v, number := solitaire.Daily(selected)
 		title := "?"
 		if v != nil {
-			title = v.Title
+			title = i18n.T(v.Title)
 		}
 		setTextColor(hdc, colors.text)
-		drawText(hdc, day.Format("Monday 2 January 2006"), px(pad, y+26, width-2*pad, 20), dtVCenter|dtSingleLine)
-		result := map[string]string{"won": "won", "played": "played, not won yet"}[a.cfg.Daily[a.cfg.DailyKey(selected)]]
+		drawText(hdc, dateText(day), px(pad, y+26, width-2*pad, 20), dtVCenter|dtSingleLine)
+		result := map[string]string{"won": i18n.T("won"), "played": i18n.T("played, not won yet")}[a.cfg.Daily[a.cfg.DailyKey(selected)]]
 		if result == "" {
-			result = "not played yet"
+			result = i18n.T("not played yet")
 		}
 		setTextColor(hdc, colors.textDim)
-		drawText(hdc, fmt.Sprintf("%s, game %d: %s", title, number, result), px(pad, y+46, width-2*pad, 20), dtVCenter|dtSingleLine)
+		drawText(hdc, i18n.T("%s, game %d: %s", title, number, result), px(pad, y+46, width-2*pad, 20), dtVCenter|dtSingleLine)
 	})
 	wnd.ShowModal()
 	deleteObject(normal)
@@ -182,6 +185,26 @@ func (a *App) showDaily() {
 	if chosen != "" {
 		a.playDaily(chosen)
 	}
+}
+
+// monthName is a month in the language that is used.
+func monthName(m time.Month) string {
+	return i18n.T([]string{"January", "February", "March", "April", "May", "June", "July",
+		"August", "September", "October", "November", "December"}[m-1])
+}
+
+// monthTitle is the month above the calendar, like "January 2027".
+func monthTitle(month time.Time) string {
+	name := []rune(monthName(month.Month()))
+	name[0] = unicode.ToUpper(name[0])
+	return fmt.Sprintf("%s %d", string(name), month.Year())
+}
+
+// dateText is a day in full, like "Monday 2 January 2027".
+func dateText(day time.Time) string {
+	weekday := i18n.T([]string{"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"}[day.Weekday()])
+	month := i18n.DateMonth(day.Month().String())
+	return i18n.T("%[1]s %[2]d %[3]s %[4]d", weekday, day.Day(), month, day.Year())
 }
 
 // playDaily deals the Game of the Day of a day. The game that is

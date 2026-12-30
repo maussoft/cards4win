@@ -58,6 +58,9 @@ sent anywhere.
 - Full screen (F11), and the status line can be hidden.
 - Help, Rules tells how the game on the table is played, and Help, Keys lists
   the keys.
+- Eight languages: English, Dutch, German, French, Spanish, Italian,
+  Portuguese and Polish, the same as on acecardgames.com. It follows the
+  language of Windows, or the one chosen under Options, Language.
 - Follows the light and dark app mode of Windows.
 - Checks for a newer release on request (Help, Check for Updates) and installs
   it, or opens the download page in a portable copy. Nothing is checked
@@ -187,7 +190,7 @@ It runs on 64-bit Windows 10 and 11.
 
 ## Data
 
-Settings (the game, the options, the card back, the window position, the
+Settings (the game, the options, the card back, the language, the window position, the
 game in progress of each game and the days of the Game of the Day) are in
 `%APPDATA%\cards4win\settings.json`, and the statistics in `statistics.json`
 next to it. Players 2 to 4 have their statistics in `statistics-2.json` to
@@ -276,6 +279,10 @@ SimplySign mobile app. SimplySign Desktop is not needed.
   Statistics, `theme.go` light and dark.
 - `internal/stats`, `internal/config`, `internal/update`: the statistics, the
   settings and the update check.
+- `internal/i18n`: the languages. `lang/<code>.json` has the texts of the
+  program and the rules of the games, by their English text. `lang/en.json`
+  lists every text to translate; `go test ./internal/i18n -update` writes it
+  from the code, and the tests tell what a language misses.
 
 ## Credits
 

@@ -375,3 +375,24 @@ func (p *picture) blendAlpha(hdc uintptr, dst, src win.RECT, alpha byte) {
 
 // dpi scales a number of pixels at 96 dpi to the screen.
 func dpi(px int) int32 { return int32(ui.DpiX(px)) }
+
+// measure returns the width of text in the font of the dialogs, in pixels
+// at 96 dpi, to make a dialog wide enough for the texts of a language.
+// bold measures it in the semibold font of the tables.
+func measure(text string, bold ...bool) int {
+	weight := int32(400)
+	if len(bold) > 0 && bold[0] {
+		weight = 600
+	}
+	dc, _, _ := procCreateCompatibleDC.Call(0)
+	if dc == 0 {
+		return 0
+	}
+	defer procDeleteDC.Call(dc)
+	font := uiFont(-messageFont().Height, weight)
+	defer deleteObject(font)
+	old := selectObject(dc, font)
+	defer selectObject(dc, old)
+	w := int(textWidth(dc, utf16Of(text)))
+	return (w*96 + int(dpi(96)) - 1) / int(dpi(96))
+}

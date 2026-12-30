@@ -35,6 +35,7 @@ type Settings struct {
 	Confirm    bool   `json:"confirm"`  // ask before Restart Game and Exit
 	Back       string `json:"cardBack"` // "blue" or "red"
 	Player     int    `json:"player"`   // 1 to Players
+	Language   string `json:"language"` // like "nl", or "" for the language of Windows
 
 	// Games holds the game that was left of every variant, by GameKey.
 	Games map[string]Saved `json:"games"`

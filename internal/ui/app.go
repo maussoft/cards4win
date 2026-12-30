@@ -10,6 +10,7 @@ import (
 
 	"github.com/maussoft/cards4win/internal/art"
 	"github.com/maussoft/cards4win/internal/config"
+	"github.com/maussoft/cards4win/internal/i18n"
 	"github.com/maussoft/cards4win/internal/solitaire"
 	"github.com/maussoft/cards4win/internal/stats"
 	"github.com/rodrigocfd/windigo/co"
@@ -59,6 +60,10 @@ const (
 
 // cmdPlayer and the ones after it are one for each player.
 const cmdPlayer = cmdBack + 8
+
+// cmdLanguage is the language of Windows, and the ones after it are one
+// for each of i18n.Languages.
+const cmdLanguage = cmdPlayer + 8
 
 // The timers of the window.
 const (
@@ -112,6 +117,7 @@ func Run(version string, opts Options) int {
 		a.stats = stats.LoadPlayer(a.cfgDir, a.cfg.Player)
 	}
 	initTheme()
+	i18n.Use(a.cfg.Language)
 
 	a.menu = buildMenu()
 	show := showCommand()
@@ -135,6 +141,7 @@ func Run(version string, opts Options) int {
 }
 
 func buildMenu() win.HMENU {
+	t := i18n.T
 	bar, _ := win.CreateMenu()
 	popup := func(title string, items ...any) win.HMENU {
 		m, _ := win.CreatePopupMenu()
@@ -155,57 +162,65 @@ func buildMenu() win.HMENU {
 		}
 		return m
 	}
+	ctrl := t("Ctrl")
 	game := []any{
-		cmdNew, "&New Game\tF2",
-		cmdRestart, "&Restart Game\tCtrl+R",
-		cmdSelect, "&Select Game...\tF3",
-		cmdNumber, "Game Nu&mber...",
-		cmdDaily, "Game of the &Day...",
+		cmdNew, t("&New Game") + "\tF2",
+		cmdRestart, t("&Restart Game") + "\t" + ctrl + "+R",
+		cmdSelect, t("&Select Game...") + "\tF3",
+		cmdNumber, t("Game Nu&mber..."),
+		cmdDaily, t("Game of the &Day..."),
 		nil,
-		cmdUndo, "&Undo\tCtrl+Z",
-		cmdRedo, "Red&o\tCtrl+Y",
-		cmdHint, "&Hint\tH",
-		cmdDemo, "D&emo",
-		cmdPause, "&Pause\tP",
+		cmdUndo, t("&Undo") + "\t" + ctrl + "+Z",
+		cmdRedo, t("Red&o") + "\t" + ctrl + "+Y",
+		cmdHint, t("&Hint") + "\tH",
+		cmdDemo, t("D&emo"),
+		cmdPause, t("&Pause") + "\tP",
 		nil,
-		cmdStatistics, "S&tatistics...\tF4",
+		cmdStatistics, t("S&tatistics...") + "\tF4",
 		nil,
-		cmdExit, "E&xit",
+		cmdExit, t("E&xit"),
 	}
-	popup("&Game", game...)
+	popup(t("&Game"), game...)
 
+	backNames := map[string]string{"blue": t("&Blue"), "red": t("&Red")}
 	var backs []any
 	for i, name := range art.Backs {
-		backs = append(backs, cmdBack+uint16(i), "&"+string(name[0]-'a'+'A')+name[1:])
+		backs = append(backs, cmdBack+uint16(i), backNames[name])
 	}
 	var players []any
 	for i := range config.Players {
-		players = append(players, cmdPlayer+uint16(i), fmt.Sprintf("Player &%d", i+1))
+		players = append(players, cmdPlayer+uint16(i), t("Player &%d", i+1))
 	}
-	popup("&Options",
-		cmdAutoOff, "&No Automatic Moves",
-		cmdAutoSafe, "Automatic Moves When &Safe\tF7",
-		cmdAutoAll, "&Always Automatic Moves",
+	// The languages by their own names, which are not translated.
+	languages := []any{cmdLanguage, t("&Windows Language"), nil}
+	for i, l := range i18n.Languages {
+		languages = append(languages, cmdLanguage+1+uint16(i), "&"+l.Name)
+	}
+	popup(t("&Options"),
+		cmdAutoOff, t("&No Automatic Moves"),
+		cmdAutoSafe, t("Automatic Moves When &Safe")+"\tF7",
+		cmdAutoAll, t("&Always Automatic Moves"),
 		nil,
-		cmdTurn, "&Turn Cards Automatically",
-		cmdAnimate, "&Card Animations",
-		cmdParty, "&Winning Animation",
-		cmdSound, "S&ounds",
-		cmdStatusBar, "Show Status &Bar",
-		cmdConfirm, "Ask Before &Restart and Exit",
+		cmdTurn, t("&Turn Cards Automatically"),
+		cmdAnimate, t("&Card Animations"),
+		cmdParty, t("&Winning Animation"),
+		cmdSound, t("S&ounds"),
+		cmdStatusBar, t("Show Status &Bar"),
+		cmdConfirm, t("Ask Before &Restart and Exit"),
 		nil,
-		popup("", backs...), "Card Bac&k",
-		popup("", players...), "&Player",
+		popup("", backs...), t("Card Bac&k"),
+		popup("", players...), t("&Player"),
+		popup("", languages...), t("&Language"),
 		nil,
-		cmdFullScreen, "&Full Screen\tF11")
-	popup("&Help",
-		cmdRules, "&Rules...",
-		cmdKeys, "&Keys...\tF1",
-		cmdHelp, "View &Help Online",
+		cmdFullScreen, t("&Full Screen")+"\tF11")
+	popup(t("&Help"),
+		cmdRules, t("&Rules..."),
+		cmdKeys, t("&Keys...")+"\tF1",
+		cmdHelp, t("View &Help Online"),
 		nil,
-		cmdUpdate, "Check for &Updates...",
+		cmdUpdate, t("Check for &Updates..."),
 		nil,
-		cmdAbout, "&About "+appName)
+		cmdAbout, t("&About %s", appName))
 	return bar
 }
 
@@ -263,7 +278,7 @@ func (a *App) events() {
 		a.runClock()
 	})
 	on.WmClose(func() {
-		if a.underWay() && !a.ask("Stop playing? The game is kept, to go on with the next time.", "Exit") {
+		if a.underWay() && !a.ask(i18n.T("Stop playing? The game is kept, to go on with the next time."), i18n.T("Exit")) {
 			return
 		}
 		a.stopDemo("")
@@ -306,11 +321,11 @@ func (a *App) events() {
 		cmdAutoAll:    func() { a.setAuto(true, true) },
 		cmdAutoToggle: func() {
 			a.setAuto(!a.cfg.AutoMoves, a.cfg.AutoAlways)
-			a.setNote(map[bool]string{true: "Automatic moves are on", false: "Automatic moves are off"}[a.cfg.AutoMoves])
+			a.setNote(map[bool]string{true: i18n.T("Automatic moves are on"), false: i18n.T("Automatic moves are off")}[a.cfg.AutoMoves])
 		},
 		cmdTurn: func() {
 			a.cfg.TurnByHand = !a.cfg.TurnByHand
-			a.setNote("This counts from the next game")
+			a.setNote(i18n.T("This counts from the next game"))
 		},
 		cmdAnimate:    func() { a.cfg.Animate = !a.cfg.Animate },
 		cmdParty:      func() { a.cfg.Party = !a.cfg.Party },
@@ -326,6 +341,15 @@ func (a *App) events() {
 	}
 	for i := range config.Players {
 		commands[cmdPlayer+uint16(i)] = func() { a.setPlayer(i + 1) }
+	}
+	for i := range len(i18n.Languages) + 1 {
+		commands[cmdLanguage+uint16(i)] = func() {
+			if i == 0 {
+				a.setLanguage("")
+			} else {
+				a.setLanguage(i18n.Languages[i-1].Code)
+			}
+		}
 	}
 	for i, name := range art.Backs {
 		commands[cmdBack+uint16(i)] = func() {
@@ -350,6 +374,13 @@ func (a *App) events() {
 func (a *App) updateMenu() {
 	m := a.menu
 	chooseItem(m, cmdPlayer, cmdPlayer+config.Players-1, cmdPlayer+uint16(a.cfg.Player-1))
+	language := cmdLanguage
+	for i, l := range i18n.Languages {
+		if l.Code == a.cfg.Language {
+			language = cmdLanguage + 1 + uint16(i)
+		}
+	}
+	chooseItem(m, cmdLanguage, cmdLanguage+uint16(len(i18n.Languages)), language)
 	auto := cmdAutoOff
 	if a.cfg.AutoMoves {
 		auto = map[bool]uint16{false: cmdAutoSafe, true: cmdAutoAll}[a.cfg.AutoAlways]
@@ -477,7 +508,7 @@ func (a *App) show(g *solitaire.Game, elapsed time.Duration, counted, deal bool)
 	a.clearHint()
 	a.game, a.elapsed, a.counted = g, elapsed, counted
 	a.daily, a.demoUsed, a.redo = "", false, nil
-	a.wnd.Hwnd().SetWindowText(g.Variant.Title + " - " + appName)
+	a.setTitle()
 	a.setNote("")
 	a.setCards(deal)
 	if deal { // cards that can go up at once, like the aces in a cell
@@ -488,6 +519,25 @@ func (a *App) show(g *solitaire.Game, elapsed time.Duration, counted, deal bool)
 		a.autoMoves(delay)
 	}
 	a.runClock()
+}
+
+// setTitle shows the game in the title bar.
+func (a *App) setTitle() {
+	a.wnd.Hwnd().SetWindowText(i18n.T(a.game.Variant.Title) + " - " + appName)
+}
+
+// setLanguage changes the language, or with "" follows Windows. The menu
+// is made again in it.
+func (a *App) setLanguage(code string) {
+	a.cfg.Language = code
+	i18n.Use(code)
+	old := a.menu
+	a.menu = buildMenu()
+	a.wnd.Hwnd().SetMenu(a.menu)
+	old.DestroyMenu()
+	a.applyTheme()
+	a.setTitle()
+	a.setNote("")
 }
 
 // keep remembers the game for the next time that its variant is played.
@@ -526,7 +576,7 @@ func (a *App) newGame(number int) {
 // restart deals the same game again. It stays the same game in the
 // statistics, unless it was won: then it is a new one.
 func (a *App) restart() {
-	if len(a.game.Moves) == 0 || a.cfg.Confirm && !a.ask("Deal this game again from the start?", "Restart Game") {
+	if len(a.game.Moves) == 0 || a.cfg.Confirm && !a.ask(i18n.T("Deal this game again from the start?"), i18n.T("Restart Game")) {
 		return
 	}
 	daily, demoUsed := a.daily, a.demoUsed
@@ -679,12 +729,13 @@ func (a *App) checkWon() {
 // congratulate tells that the game is won, and asks for the next one.
 func (a *App) congratulate() {
 	r := a.stats.Of(a.game.Variant.Name)
-	text := fmt.Sprintf("You won game %d of %s in %s, with %d moves.\n\nGames won: %d of %d (%d%%)\nWon in a row: %d\n\n",
-		a.game.Number, a.game.Variant.Title, clockText(a.seconds()), a.game.Count(), r.Won, r.Played, r.Percent(), r.Streak)
+	text := i18n.T("You won game %d of %s in %s, with %d moves.", a.game.Number, i18n.T(a.game.Variant.Title), clockText(a.seconds()), a.game.Count()) +
+		"\n\n" + i18n.T("Games won: %d of %d (%d%%)", r.Won, r.Played, r.Percent()) +
+		"\n" + i18n.T("Won in a row: %d", r.Streak) + "\n\n"
 	if a.demoUsed {
-		text += "The demo played, so this game does not count.\n\n"
+		text += i18n.T("The demo played, so this game does not count.") + "\n\n"
 	}
-	text += "Deal a new game?"
+	text += i18n.T("Deal a new game?")
 	if ret, _ := a.wnd.Hwnd().MessageBox(text, appName, co.MB_YESNO|co.MB_ICONINFORMATION); ret == co.ID_YES {
 		a.newGame(0)
 	}
