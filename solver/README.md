@@ -1,0 +1,64 @@
+# solver
+
+A separate program that finds the moves that win the games of cards4win and
+keeps them in a SQLite database. It is a module of its own, so that the
+SQLite driver is not a dependency of cards4win. It uses the rules of
+cards4win itself (`internal/solitaire`), so a way to win that it finds is
+one that can be played in cards4win.
+
+    cd solver
+    go build
+    ./solver solve                  # games 1 to 1000 of every game
+    ./solver stats                  # how many were won, per game
+    ./solver winnable               # the numbers of the games that were won
+    ./solver show -steps freecell 1 # the moves that win a game, in words
+    ./solver verify                 # play every stored way to win again
+
+`./solver help solve` lists the flags: which games (`-games
+spider-2,golf`), which numbers (`-from`, `-to`), how many workers, and how
+far a search looks before it gives up (`-nodes`, `-timeout`). A second run
+skips the games that are in the database already, so a stopped run (Ctrl+C)
+goes on where it was, and a run with a higher `-nodes` tries the games again
+where the search gave up.
+
+## How it searches
+
+It looks at the positions that look best first (a best-first search), with
+the cards that go up by themselves when it is safe moved up after every move,
+as cards4win does by default. Positions that look the same are looked at
+once: two columns that swapped their cards are the same position. Moves that
+only move cards about are not tried, like a run that goes from a card that it
+fits on to another one. The solver sees the closed cards, so it plays as if
+it can look under them.
+
+The way to win that it finds is then made shorter, so that it is the most
+obvious one it can make of it: moves that lead back to a position that was
+there before are left out, and then every single move that the game can be
+won without.
+
+A game ends as `won`, as `exhausted` (every move that the solver tries was
+tried and none wins; as it leaves out some moves, a game like that may still
+be won another way) or as `gave_up` (it ran into `-nodes` or `-timeout`).
+
+## The database
+
+One table, `games`, with a row for every game that was tried, and a view
+`winnable` with the games that were won:
+
+| column     | what it is                                              |
+|------------|---------------------------------------------------------|
+| variant    | the name of the game, like `klondike-3`                 |
+| number     | the game number                                         |
+| status     | `won`, `exhausted` or `gave_up`                         |
+| moves      | the moves of the player that win it                     |
+| solution   | those moves, packed                                     |
+| nodes      | the positions that the search looked at                 |
+| node_limit | how many it could look at                               |
+| millis     | how long the search took                                |
+| solved_at  | when                                                    |
+
+The moves are stored small: only the moves of the player (the moves that the
+game makes itself follow from them), each as its place in the list of moves
+that the rules allow at that point, mostly one byte, and deflated when that
+is smaller. That is about one byte for a move. `solver show` unpacks them to
+the line that cards4win reads as a saved game, like `freecell_1:m1c0,M1c4,...`.

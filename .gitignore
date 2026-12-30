@@ -32,3 +32,8 @@ coverage.*
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# SQLite side files of the solver
+*.db-wal
+*.db-shm
+solver/solutions.db

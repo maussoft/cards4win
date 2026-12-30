@@ -1,0 +1,489 @@
+// Command solver finds the moves that win the games of cards4win and keeps
+// them in a SQLite database.
+//
+//	solver solve                 the games 1 to 1000 of every variant
+//	solver solve -games spider-4 -to 100 -nodes 1000000
+//	solver winnable              the numbers of the games that can be won
+//	solver stats                 how many of the games were won
+//	solver show freecell 1       the moves that win a game
+//	solver verify                plays every stored way to win again
+//
+// Run "solver help <command>" for the flags of a command.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"os/signal"
+	"runtime"
+	"runtime/debug"
+	"slices"
+	"strconv"
+	"strings"
+	"syscall"
+	"text/tabwriter"
+	"time"
+
+	"github.com/maussoft/cards4win/internal/solitaire"
+	"github.com/maussoft/cards4win/solver/internal/search"
+)
+
+const usage = `solver finds the moves that win the games of cards4win.
+
+Usage:
+
+	solver <command> [flags]
+
+Commands:
+
+	solve     look for the moves that win games, and store them
+	winnable  list the games that can be won
+	stats     tell how many games were tried and won, per game
+	show      print the moves that win a game
+	verify    play every stored way to win again, to check it
+	games     list the names of the games
+
+Run "solver help <command>" for the flags of a command.
+`
+
+type command struct {
+	name, args, about string
+	flags             func(fs *flag.FlagSet) func(args []string) error
+}
+
+var commands = []command{
+	{"solve", "[flags]", "Looks for the moves that win games and stores them. Games that are in\nthe database already are skipped, unless the search gave up and may now\nlook further (-nodes is higher) or -retry is given. Ctrl+C stops it;\nwhat was found is kept.", solveCmd},
+	{"winnable", "[flags]", "Lists the numbers of the games that the solver won, per game.", winnableCmd},
+	{"stats", "[flags]", "Tells per game how many games were tried and how the searches ended.", statsCmd},
+	{"show", "[flags] <game> <number>", "Prints the moves that win a game, as a line that cards4win reads\n(with the moves that the game makes itself), or step by step.", showCmd},
+	{"verify", "[flags]", "Plays every stored way to win again and checks that it wins.", verifyCmd},
+	{"games", "", "Lists the names of the games, as -games takes them.", gamesCmd},
+}
+
+func main() {
+	if len(os.Args) < 2 {
+		fmt.Fprint(os.Stderr, usage)
+		os.Exit(2)
+	}
+	name, args := os.Args[1], os.Args[2:]
+	if name == "help" || name == "-h" || name == "--help" {
+		if len(args) == 0 {
+			fmt.Print(usage)
+			return
+		}
+		name, args = args[0], []string{"-h"}
+	}
+	for _, c := range commands {
+		if c.name != name {
+			continue
+		}
+		fs := flag.NewFlagSet(c.name, flag.ExitOnError)
+		fs.Usage = func() {
+			fmt.Fprintf(fs.Output(), "Usage: solver %s %s\n\n%s\n\n", c.name, c.args, c.about)
+			fs.PrintDefaults()
+		}
+		run := c.flags(fs)
+		fs.Parse(args)
+		if err := run(fs.Args()); err != nil {
+			fmt.Fprintln(os.Stderr, "solver:", err)
+			os.Exit(1)
+		}
+		return
+	}
+	fmt.Fprintf(os.Stderr, "solver: unknown command %q\n\n%s", name, usage)
+	os.Exit(2)
+}
+
+// ---- flags that commands share ----
+
+func dbFlag(fs *flag.FlagSet) *string {
+	return fs.String("db", "solutions.db", "the SQLite `file` of the solutions")
+}
+
+func gamesFlag(fs *flag.FlagSet) *string {
+	return fs.String("games", "all", "the `games` to work on: all, or names with commas, like klondike-1,freecell")
+}
+
+func rangeFlags(fs *flag.FlagSet) (from, to *int) {
+	return fs.Int("from", 1, "the first game `number`"), fs.Int("to", 1000, "the last game `number`")
+}
+
+// variants reads the value of -games.
+func variants(list string) ([]*solitaire.Variant, error) {
+	if list == "all" || list == "" {
+		return solitaire.Variants, nil
+	}
+	var out []*solitaire.Variant
+	for name := range strings.SplitSeq(list, ",") {
+		v := solitaire.Find(strings.TrimSpace(name))
+		if v == nil {
+			return nil, fmt.Errorf("unknown game %q (see: solver games)", name)
+		}
+		out = append(out, v)
+	}
+	return out, nil
+}
+
+func names(vs []*solitaire.Variant) []string {
+	var out []string
+	for _, v := range vs {
+		out = append(out, v.Name)
+	}
+	return out
+}
+
+func checkRange(from, to int) error {
+	if from < 1 || to > solitaire.MaxNumber || from > to {
+		return fmt.Errorf("the games go from 1 to %d: -from %d -to %d", solitaire.MaxNumber, from, to)
+	}
+	return nil
+}
+
+// ---- solve ----
+
+func solveCmd(fs *flag.FlagSet) func([]string) error {
+	path, games := dbFlag(fs), gamesFlag(fs)
+	from, to := rangeFlags(fs)
+	workers := fs.Int("workers", runtime.NumCPU(), "how many games are solved at once")
+	nodes := fs.Int("nodes", 300000, "how many positions a search looks at before it gives up, 0 is no limit")
+	timeout := fs.Duration("timeout", 2*time.Minute, "how long a search may take before it gives up, 0 is no limit")
+	retry := fs.Bool("retry", false, "try the games again where the search gave up or found no way to win")
+	raw := fs.Bool("raw", false, "store a way to win as found, without making it shorter")
+	verbose := fs.Bool("v", false, "print a line for every game")
+	return func([]string) error {
+		vs, err := variants(*games)
+		if err != nil {
+			return err
+		}
+		if err := checkRange(*from, *to); err != nil {
+			return err
+		}
+		if *workers < 1 {
+			return errors.New("-workers must be 1 or more")
+		}
+		d, err := openDB(*path)
+		if err != nil {
+			return err
+		}
+		defer d.Close()
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		// The search makes many small things that live short: the
+		// collector can wait longer for them.
+		debug.SetGCPercent(400)
+		return solve(ctx, d, vs, solveOptions{
+			from: *from, to: *to, workers: *workers, retry: *retry, verbose: *verbose,
+			search: search.Options{Nodes: *nodes, Timeout: *timeout, Raw: *raw},
+		})
+	}
+}
+
+// ---- winnable ----
+
+func winnableCmd(fs *flag.FlagSet) func([]string) error {
+	path, games := dbFlag(fs), gamesFlag(fs)
+	from, to := rangeFlags(fs)
+	format := fs.String("format", "ranges", "how to write them: ranges (1-3,5,8-9), lines (game and number) or csv")
+	return func([]string) error {
+		vs, err := variants(*games)
+		if err != nil {
+			return err
+		}
+		d, err := openDB(*path)
+		if err != nil {
+			return err
+		}
+		defer d.Close()
+		rows, err := d.games(names(vs), *from, *to, true)
+		if err != nil {
+			return err
+		}
+		byVariant := map[string][]int{}
+		for _, r := range rows {
+			byVariant[r.Variant] = append(byVariant[r.Variant], r.Number)
+		}
+		w := bufferedStdout()
+		defer w.Flush()
+		switch *format {
+		case "ranges":
+			for _, v := range vs {
+				fmt.Fprintf(w, "%s: %s\n", v.Name, ranges(byVariant[v.Name]))
+			}
+		case "lines":
+			for _, r := range rows {
+				fmt.Fprintf(w, "%s %d\n", r.Variant, r.Number)
+			}
+		case "csv":
+			fmt.Fprintln(w, "variant,number,moves")
+			for _, r := range rows {
+				fmt.Fprintf(w, "%s,%d,%d\n", r.Variant, r.Number, r.Moves)
+			}
+		default:
+			return fmt.Errorf("unknown -format %q", *format)
+		}
+		return nil
+	}
+}
+
+// ranges writes sorted numbers short: 1-3,5,8-9.
+func ranges(numbers []int) string {
+	var b strings.Builder
+	for i := 0; i < len(numbers); {
+		j := i
+		for j+1 < len(numbers) && numbers[j+1] == numbers[j]+1 {
+			j++
+		}
+		if b.Len() > 0 {
+			b.WriteByte(',')
+		}
+		b.WriteString(strconv.Itoa(numbers[i]))
+		if j > i {
+			fmt.Fprintf(&b, "-%d", numbers[j])
+		}
+		i = j + 1
+	}
+	return b.String()
+}
+
+// ---- stats ----
+
+func statsCmd(fs *flag.FlagSet) func([]string) error {
+	path, games := dbFlag(fs), gamesFlag(fs)
+	from, to := rangeFlags(fs)
+	return func([]string) error {
+		vs, err := variants(*games)
+		if err != nil {
+			return err
+		}
+		d, err := openDB(*path)
+		if err != nil {
+			return err
+		}
+		defer d.Close()
+		rows, err := d.games(names(vs), *from, *to, false)
+		if err != nil {
+			return err
+		}
+		type sum struct {
+			tried, won, exhausted, gaveUp, moves, bytes int
+			millis                                      int64
+		}
+		sums := map[string]*sum{}
+		var total sum
+		for _, r := range rows {
+			s := sums[r.Variant]
+			if s == nil {
+				s = &sum{}
+				sums[r.Variant] = s
+			}
+			for _, s := range []*sum{s, &total} {
+				s.tried++
+				s.millis += r.Millis
+				switch r.Status {
+				case "won":
+					s.won++
+					s.moves += r.Moves
+					s.bytes += len(r.Solution)
+				case "exhausted":
+					s.exhausted++
+				default:
+					s.gaveUp++
+				}
+			}
+		}
+		w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', tabwriter.AlignRight)
+		fmt.Fprintln(w, "game\ttried\twon\tno win\tgave up\twon %\tmoves\tbytes\tcpu time\t")
+		line := func(name string, s *sum) {
+			pct, moves, size := "-", "-", "-"
+			if s.tried > 0 {
+				pct = fmt.Sprintf("%.1f", 100*float64(s.won)/float64(s.tried))
+			}
+			if s.won > 0 {
+				moves = fmt.Sprintf("%.1f", float64(s.moves)/float64(s.won))
+				size = fmt.Sprintf("%.1f", float64(s.bytes)/float64(s.won))
+			}
+			fmt.Fprintf(w, "%s\t%d\t%d\t%d\t%d\t%s\t%s\t%s\t%s\t\n", name, s.tried, s.won, s.exhausted, s.gaveUp,
+				pct, moves, size, (time.Duration(s.millis) * time.Millisecond).Round(time.Second))
+		}
+		for _, v := range vs {
+			if s := sums[v.Name]; s != nil {
+				line(v.Name, s)
+			} else {
+				line(v.Name, &sum{})
+			}
+		}
+		if len(vs) > 1 {
+			line("total", &total)
+		}
+		w.Flush()
+		fmt.Println("\nmoves and bytes are averages of the games won: the moves of the player, and their size packed.")
+		fmt.Println("no win: the solver tried every move it considers. gave up: it ran into -nodes or -timeout.")
+		return nil
+	}
+}
+
+// ---- show ----
+
+func showCmd(fs *flag.FlagSet) func([]string) error {
+	path := dbFlag(fs)
+	steps := fs.Bool("steps", false, "print the moves one by one, in words")
+	return func(args []string) error {
+		if len(args) != 2 {
+			fs.Usage()
+			os.Exit(2)
+		}
+		v := solitaire.Find(args[0])
+		if v == nil {
+			return fmt.Errorf("unknown game %q (see: solver games)", args[0])
+		}
+		number, err := strconv.Atoi(args[1])
+		if err != nil {
+			return fmt.Errorf("not a game number: %q", args[1])
+		}
+		d, err := openDB(*path)
+		if err != nil {
+			return err
+		}
+		defer d.Close()
+		rows, err := d.games([]string{v.Name}, number, number, false)
+		if err != nil {
+			return err
+		}
+		if len(rows) == 0 {
+			return fmt.Errorf("%s %d has not been tried", v.Name, number)
+		}
+		r := rows[0]
+		if r.Status != "won" {
+			fmt.Printf("%s %d: no way to win was found (%s after %d positions)\n", v.Name, number, r.Status, r.Nodes)
+			return nil
+		}
+		moves, err := search.Decode(v, number, r.Solution)
+		if err != nil {
+			return err
+		}
+		g, ok := search.Play(v, number, moves)
+		if !ok || !g.Won {
+			return fmt.Errorf("%s %d: the stored moves do not win the game", v.Name, number)
+		}
+		if !*steps {
+			fmt.Println(g)
+			return nil
+		}
+		fmt.Printf("%s %d, won in %d moves (%d bytes packed):\n\n", v.Title, number, len(moves), len(r.Solution))
+		describe(v, number, moves)
+		return nil
+	}
+}
+
+// describe prints the moves of the player in words.
+func describe(v *solitaire.Variant, number int, moves []solitaire.Move) {
+	g := solitaire.New(v, number)
+	finish := func() {
+		for {
+			m, ok := g.Auto(solitaire.AutoSafe)
+			if !ok {
+				return
+			}
+			s := g.Stacks[m.Source]
+			card, _ := s.Top()
+			g.Do(m)
+			fmt.Printf("        %s goes up by itself\n", cardName(card))
+		}
+	}
+	finish()
+	for i, m := range moves {
+		switch m.Action {
+		case solitaire.Click:
+			fmt.Printf("%4d.  click the %s\n", i+1, stackName(g, m.Stack))
+		case solitaire.Drag:
+			s := g.Stacks[m.Source]
+			card := s.Cards[len(s.Cards)-m.Amount]
+			what := cardName(card)
+			if m.Amount > 1 {
+				what = fmt.Sprintf("%s and %d cards on it", what, m.Amount-1)
+			}
+			fmt.Printf("%4d.  %s from %s to %s\n", i+1, what, stackName(g, m.Source), stackName(g, m.Target))
+		}
+		m.Auto = false
+		g.Do(m)
+		finish()
+	}
+}
+
+func cardName(c solitaire.Card) string {
+	rank := []string{"", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"}[c.Rank]
+	return rank + []string{"♣", "♦", "♥", "♠"}[c.Suit]
+}
+
+// stackName names a stack by what it is and which one of its kind it is.
+func stackName(g *solitaire.Game, stack int) string {
+	s := g.Stacks[stack]
+	kind := map[solitaire.Kind]string{
+		solitaire.Deck: "stock", solitaire.Waste: "waste", solitaire.Ace: "foundation",
+		solitaire.Free: "cell", solitaire.SpiderAce: "foundation", solitaire.GolfWaste: "waste",
+	}[s.Kind]
+	if kind == "" {
+		kind = "column"
+	}
+	of := g.Of(s.Kind)
+	if len(of) == 1 {
+		return kind
+	}
+	return fmt.Sprintf("%s %d", kind, slices.Index(of, stack)+1)
+}
+
+// ---- verify ----
+
+func verifyCmd(fs *flag.FlagSet) func([]string) error {
+	path, games := dbFlag(fs), gamesFlag(fs)
+	from, to := fs.Int("from", 1, "the first game `number`"), fs.Int("to", solitaire.MaxNumber, "the last game `number`")
+	return func([]string) error {
+		vs, err := variants(*games)
+		if err != nil {
+			return err
+		}
+		d, err := openDB(*path)
+		if err != nil {
+			return err
+		}
+		defer d.Close()
+		rows, err := d.games(names(vs), *from, *to, true)
+		if err != nil {
+			return err
+		}
+		bad := 0
+		for _, r := range rows {
+			v := solitaire.Find(r.Variant)
+			moves, err := search.Decode(v, r.Number, r.Solution)
+			if err == nil {
+				if g, ok := search.Play(v, r.Number, moves); !ok || !g.Won {
+					err = errors.New("the moves do not win the game")
+				}
+			}
+			if err != nil {
+				bad++
+				fmt.Printf("%s %d: %v\n", r.Variant, r.Number, err)
+			}
+		}
+		fmt.Printf("%d ways to win checked, %d wrong\n", len(rows), bad)
+		if bad > 0 {
+			return errors.New("not all ways to win are right")
+		}
+		return nil
+	}
+}
+
+// ---- games ----
+
+func gamesCmd(fs *flag.FlagSet) func([]string) error {
+	return func([]string) error {
+		w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+		for _, v := range solitaire.Variants {
+			fmt.Fprintf(w, "%s\t%s\n", v.Name, v.Title)
+		}
+		return w.Flush()
+	}
+}
