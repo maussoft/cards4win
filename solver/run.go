@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"math"
 	"os"
 	"strings"
 	"sync"
@@ -16,6 +17,7 @@ import (
 type solveOptions struct {
 	from, to, workers int
 	retry, verbose    bool
+	mem               int64 // the memory limit of the runtime
 	search            search.Options
 }
 
@@ -58,8 +60,12 @@ func solve(ctx context.Context, d *db, vs []*solitaire.Variant, opt solveOptions
 		}
 	}
 	p := newProgress(len(jobs), opt.workers)
-	p.logf("%d games to solve on %d workers, %d in the database already (-nodes %d, -timeout %s)",
-		len(jobs), opt.workers, skipped, opt.search.Nodes, opt.search.Timeout)
+	mem := "no memory limit"
+	if opt.mem < math.MaxInt64 {
+		mem = fmt.Sprintf("memory limit %.1f GiB", float64(opt.mem)/(1<<30))
+	}
+	p.logf("%d games to solve on %d workers, %d in the database already (-nodes %d, -timeout %s, %s)",
+		len(jobs), opt.workers, skipped, opt.search.Nodes, opt.search.Timeout, mem)
 	if len(jobs) == 0 {
 		return nil
 	}

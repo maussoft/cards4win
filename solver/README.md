@@ -21,6 +21,14 @@ skips the games that are in the database already, so a stopped run (Ctrl+C)
 goes on where it was, and a run with a higher `-nodes` tries the games again
 where the search gave up.
 
+A deep search takes a lot of memory: with `-nodes 2000000` a search of
+Spider with four suits holds about 700 MB, and every worker runs one.
+`-mem` is how much memory the solver aims to stay under, by default half of
+the memory of the computer (or `GOMEMLIMIT` when that is set). Under the
+limit it leaves the garbage collector more room, near it the collector
+works harder. It is not a hard cap: when the searches themselves need more,
+run fewer `-workers` or a lower `-nodes`.
+
 ## How it searches
 
 It looks at the positions that look best first (a best-first search), with

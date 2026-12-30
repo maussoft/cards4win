@@ -153,6 +153,7 @@ func solveCmd(fs *flag.FlagSet) func([]string) error {
 	retry := fs.Bool("retry", false, "try the games again where the search gave up or found no way to win")
 	raw := fs.Bool("raw", false, "store a way to win as found, without making it shorter")
 	verbose := fs.Bool("v", false, "print a line for every game")
+	mem := fs.String("mem", "50%", "how much memory the solver aims to stay under: a `size` like 16GiB or 8000MB, a share of the memory of the computer like 50%, or off; GOMEMLIMIT is used when this flag is not given")
 	return func([]string) error {
 		vs, err := variants(*games)
 		if err != nil {
@@ -171,14 +172,104 @@ func solveCmd(fs *flag.FlagSet) func([]string) error {
 		defer d.Close()
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
+		limit, err := memoryLimit(*mem, flagGiven(fs, "mem"))
+		if err != nil {
+			return err
+		}
 		// The search makes many small things that live short: the
-		// collector can wait longer for them.
-		debug.SetGCPercent(400)
+		// collector can wait longer for them, as long as the memory
+		// stays under the limit. Without a limit it waits less.
+		if limit > 0 {
+			debug.SetMemoryLimit(limit)
+			debug.SetGCPercent(400)
+		} else if os.Getenv("GOMEMLIMIT") != "" {
+			debug.SetGCPercent(400)
+		}
 		return solve(ctx, d, vs, solveOptions{
 			from: *from, to: *to, workers: *workers, retry: *retry, verbose: *verbose,
+			mem:    debug.SetMemoryLimit(-1),
 			search: search.Options{Nodes: *nodes, Timeout: *timeout, Raw: *raw},
 		})
 	}
+}
+
+// flagGiven tells whether a flag was on the command line.
+func flagGiven(fs *flag.FlagSet, name string) bool {
+	given := false
+	fs.Visit(func(f *flag.Flag) { given = given || f.Name == name })
+	return given
+}
+
+// memoryLimit reads the value of -mem: the limit in bytes, or 0 for none.
+// When the flag was not given and GOMEMLIMIT is set, the runtime has the
+// limit of GOMEMLIMIT already: 0 is returned to leave it as it is.
+func memoryLimit(value string, given bool) (int64, error) {
+	if !given && os.Getenv("GOMEMLIMIT") != "" {
+		return 0, nil
+	}
+	value = strings.TrimSpace(value)
+	if value == "off" || value == "0" {
+		return 0, nil
+	}
+	if pct, ok := strings.CutSuffix(value, "%"); ok {
+		n, err := strconv.ParseFloat(pct, 64)
+		if err != nil || n <= 0 || n > 100 {
+			return 0, fmt.Errorf("-mem %s: a share is from 1%% to 100%%", value)
+		}
+		total, err := totalMemory()
+		if err != nil {
+			if !given {
+				return 0, nil // the default, on a computer where it is not known
+			}
+			return 0, fmt.Errorf("-mem %s: %v; give a size like 16GiB", value, err)
+		}
+		return int64(float64(total) * n / 100), nil
+	}
+	return parseSize(value)
+}
+
+// parseSize reads a size like 16GiB, 16G, 8000MB or 1024 (bytes).
+func parseSize(value string) (int64, error) {
+	units := []struct {
+		suffix string
+		size   float64
+	}{
+		{"TiB", 1 << 40}, {"GiB", 1 << 30}, {"MiB", 1 << 20}, {"KiB", 1 << 10},
+		{"TB", 1e12}, {"GB", 1e9}, {"MB", 1e6}, {"KB", 1e3},
+		{"T", 1 << 40}, {"G", 1 << 30}, {"M", 1 << 20}, {"K", 1 << 10}, {"B", 1},
+	}
+	number, size := value, 1.0
+	for _, u := range units {
+		if n, ok := strings.CutSuffix(strings.ToUpper(value), strings.ToUpper(u.suffix)); ok {
+			number, size = strings.TrimSpace(n), u.size
+			break
+		}
+	}
+	n, err := strconv.ParseFloat(number, 64)
+	if err != nil || n <= 0 {
+		return 0, fmt.Errorf("-mem %s: not a size, a share or off", value)
+	}
+	if n*size < 64<<20 {
+		return 0, fmt.Errorf("-mem %s: give at least 64MiB", value)
+	}
+	return int64(n * size), nil
+}
+
+// totalMemory returns the memory of the computer, from /proc/meminfo.
+func totalMemory() (int64, error) {
+	data, err := os.ReadFile("/proc/meminfo")
+	if err != nil {
+		return 0, errors.New("the memory of this computer is not known")
+	}
+	for line := range strings.SplitSeq(string(data), "\n") {
+		if rest, ok := strings.CutPrefix(line, "MemTotal:"); ok {
+			kb, err := strconv.ParseInt(strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(rest), "kB")), 10, 64)
+			if err == nil {
+				return kb << 10, nil
+			}
+		}
+	}
+	return 0, errors.New("no MemTotal in /proc/meminfo")
 }
 
 // ---- winnable ----
