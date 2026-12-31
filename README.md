@@ -43,7 +43,7 @@ sent anywhere.
   same game there, and so is every other one. Every number deals the same
   game as on acecardgames.com.
 - Game of the Day: a deal for every game on every day from 31 December 2026
-  to the end of 2029, the same for everybody, in a calendar of the game on the table that shows the
+  to the end of 2032, the same for everybody, in a calendar of the game on the table that shows the
   days you played and won. Every Game of the Day can be won: the deals are
   picked from the games that the solver won, and no deal of a game comes
   twice. A day without one cannot be played.
