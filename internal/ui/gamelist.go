@@ -48,7 +48,7 @@ func (a *App) selectGame() {
 	const pad, height = 12, 360 // at 96 dpi
 	games := listedGames()
 	// The columns of the game and its family, wide enough for their names.
-	nameW, familyW, chanceW := 400-2*pad-4-20-100-90, 100, max(90, measure(i18n.T("Win chance"))+16)
+	nameW, familyW, chanceW := 400-2*pad-4-20-100-90, 100, max(90, measure(i18n.T("Winnable"))+16)
 	for _, v := range games {
 		nameW = max(nameW, measure(i18n.T("%s (playing)", i18n.T(v.Title)))+16)
 		familyW = max(familyW, measure(i18n.T(v.Group))+16)
@@ -91,7 +91,7 @@ func (a *App) selectGame() {
 		// The border and room for a scroll bar are left over.
 		list.AddCol(i18n.T("Game"), ui.DpiX(nameW))
 		list.AddCol(i18n.T("Family"), ui.DpiX(familyW))
-		list.AddCol(i18n.T("Win chance"), ui.DpiX(chanceW))
+		list.AddCol(i18n.T("Winnable"), ui.DpiX(chanceW))
 		current := 0
 		for i, v := range games {
 			name := i18n.T(v.Title)
@@ -99,7 +99,7 @@ func (a *App) selectGame() {
 				name = i18n.T("%s (playing)", name)
 				current = i
 			}
-			list.AddItem(name, i18n.T(v.Group), fmt.Sprintf("%d%%", max(1, int(v.WinRate*100+0.5))))
+			list.AddItem(name, i18n.T(v.Group), fmt.Sprintf("%d%%", v.Winnable()))
 		}
 		// The game on the table is chosen. The message is sent here
 		// directly, as the Select and Focus of windigo panicked on its

@@ -155,7 +155,7 @@
     "We": "mi",
     "Wednesday": "miércoles",
     "Win %": "% ganadas",
-    "Win chance": "Probabilidad de ganar",
+    "Winnable": "Ganable",
     "Won": "Ganadas",
     "Won in a row: %d": "Ganadas seguidas: %d",
     "You won game %d of %s in %s, with %d moves.": "Has ganado la partida %d de %s en %s, con %d movimientos.",

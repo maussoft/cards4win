@@ -56,3 +56,11 @@ func TestParseDaily(t *testing.T) {
 		}
 	}
 }
+
+func TestWinnable(t *testing.T) {
+	for _, v := range Variants {
+		if n := v.Winnable(); n < 1 || n > 100 {
+			t.Errorf("%s: %d%% can be won", v.Name, n)
+		}
+	}
+}

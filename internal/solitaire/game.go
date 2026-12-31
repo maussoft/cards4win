@@ -38,7 +38,7 @@ type Variant struct {
 	Group string // the family of games that it is in the menu with
 	Decks int    // of 52 cards
 	// WinRate is about how many of the games a good player wins, from 0
-	// to 1, for the list of games.
+	// to 1, for the order of the list of games. The list shows Winnable.
 	WinRate float64
 	// Redeal tells that a click on the empty stock turns the waste over.
 	Redeal bool
