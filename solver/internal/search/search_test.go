@@ -86,3 +86,13 @@ func TestDecodeRejects(t *testing.T) {
 		}
 	}
 }
+
+// FreeCell 1941 has no way to win without a run that goes from one card to
+// another that it fits on as well, and it takes long without a card that
+// goes from a cell to an empty column: the solver must try both.
+func TestCells(t *testing.T) {
+	v := solitaire.Find("freecell")
+	if r := Solve(context.Background(), v, 1941, Options{Nodes: 50000}); r.Status != Won {
+		t.Errorf("freecell 1941: %s after %d positions", r.Status, r.Nodes)
+	}
+}

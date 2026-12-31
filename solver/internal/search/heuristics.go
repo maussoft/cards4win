@@ -7,7 +7,7 @@ import "github.com/maussoft/cards4win/internal/solitaire"
 // the family of the game.
 
 // weights are the numbers of the scores, by name, so that they can be
-// tuned.
+// tuned. A scan may have some of its own (see scans.go).
 var weights = map[string]int{
 	// all games
 	"done":  100, // a card on a foundation
@@ -17,6 +17,7 @@ var weights = map[string]int{
 	"close": 25,  // a closed card, against
 	"link":  3,   // a card on the card one higher
 	"king":  5,   // a king at the bottom of a column
+	"depth": 1,   // a move on the way to the position, against
 
 	// FreeCell and the open games
 	"blocked": 25, // a card on a lower card of its suit, against
@@ -41,22 +42,22 @@ var weights = map[string]int{
 	"gcolumn": 100, // a card in a column, against
 }
 
-// score tells how good a position looks, after a number of moves: a
-// longer way there is worse.
-func score(g *solitaire.Game, depth int) int {
+// score tells how good a position looks with the weights w, after a
+// number of moves: a longer way there is worse.
+func score(g *solitaire.Game, depth int, w map[string]int) int {
+	depth *= w["depth"]
 	switch {
 	case g.Variant.Decks == 2:
-		return scoreSpider(g) - depth
+		return scoreSpider(g, w) - depth
 	case len(g.Of(solitaire.GolfWaste)) > 0:
-		return scoreGolf(g) - depth
+		return scoreGolf(g, w) - depth
 	default:
-		return scoreGame(g) - depth
+		return scoreGame(g, w) - depth
 	}
 }
 
 // scoreGame scores the games of one deck that build on columns.
-func scoreGame(g *solitaire.Game) int {
-	w := weights
+func scoreGame(g *solitaire.Game, w map[string]int) int {
 	open := g.Variant.Group == "FreeCell" || g.Variant.Group == "Open Games"
 	pasSeul := g.Variant.Name == "pas-seul"
 	need := needs(g)
@@ -149,8 +150,7 @@ func blockers(cards []solitaire.Card) int {
 
 // scoreSpider scores Spider: complete suits, empty columns and runs of a
 // suit are good, closed cards and cards out of order are bad.
-func scoreSpider(g *solitaire.Game) int {
-	w := weights
+func scoreSpider(g *solitaire.Game, w map[string]int) int {
 	breaks := w["sbreak"]
 	if g.Variant.Name == "spider-1" {
 		// With one suit every card follows a card one higher: a card out
@@ -196,10 +196,10 @@ func scoreSpider(g *solitaire.Game) int {
 // scoreGolf scores Golf: the cards that are left on the columns. A card
 // of the stock goes up with a click, but that is no progress: it counts as
 // much there as on the waste, so the stock does not count.
-func scoreGolf(g *solitaire.Game) int {
+func scoreGolf(g *solitaire.Game, w map[string]int) int {
 	n := 0
 	for _, i := range g.Of(solitaire.Golf) {
-		n -= weights["gcolumn"] * len(g.Stacks[i].Cards)
+		n -= w["gcolumn"] * len(g.Stacks[i].Cards)
 	}
 	return n
 }

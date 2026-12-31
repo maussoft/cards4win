@@ -22,7 +22,9 @@ spider-2,golf`), which numbers (`-from`, `-to`), how many workers, and how
 far a search looks before it gives up (`-nodes`, `-timeout`). A second run
 skips the games that are in the database already, so a stopped run (Ctrl+C)
 goes on where it was, and a run with a higher `-nodes` tries the games again
-where the search gave up.
+where the search gave up. `-retry` also tries the games again that have no
+win found. A game that is won is never tried again, so a second run with
+other scans only adds games.
 
 A deep search takes a lot of memory: with `-nodes 2000000` a search of
 Spider with four suits holds about 700 MB, and every worker runs one.
@@ -38,9 +40,13 @@ It looks at the positions that look best first (a best-first search), with
 the cards that go up by themselves when it is safe moved up after every move,
 as cards4win does by default. Positions that look the same are looked at
 once: two columns that swapped their cards are the same position. Moves that
-only move cards about are not tried, like a run that goes from a card that it
-fits on to another one. The solver sees the closed cards, so it plays as if
-it can look under them.
+only move cards about are not tried, like a whole column to an empty column.
+The solver sees the closed cards, so it plays as if it can look under them.
+
+A run that goes from a card that it fits on to another one is such a move in
+Klondike, Yukon and Spider, and it is left out there. In FreeCell and Eight
+Off it is not: it is how a long run is split when there are few free cells,
+and FreeCell 1941 has no way to win without it.
 
 What looks best depends on the game. In all of them cards on the
 foundations count most. In Spider, runs of one suit, empty columns and few
@@ -52,6 +58,35 @@ can never be played: all cards one higher and one lower are gone. The
 weights are in `internal/search/heuristics.go`; `TestCalibrate` in
 `calibrate_test.go` tells how the solver does with other weights.
 
+No weights are good for every deal. A search that wins most deals in a few
+hundred positions gets lost in some others, and more positions do not help
+it much there, while another search sees the way at once. So most games have
+a plan with a few searches (scans) that take turns, each with its own
+weights and its own list of positions, and the first one that wins ends the
+search. It is how the presets of
+[Freecell Solver](https://fc-solve.shlomifish.org/) work. A scan can also go
+deep first, and in the games with cells it can be strict: it leaves out the
+run that goes from one card to another, which makes it fast. The plans are
+in `internal/search/scans.go`. With them the solver wins all of the 32,000
+deals of Microsoft FreeCell but 11982, the one that cannot be won (six of
+them only with a higher `-nodes`).
+
+The plans are measured. `TestTune` in `tune_test.go` runs every candidate
+scan on its own on a sample of deals and writes the positions that it needs
+for every deal. `TestPlan` works out from those numbers what any mix of
+scans would do, without searching, and tells the best one:
+
+    TUNE=fortress.csv GAME=fortress DEALS=101-200 go test ./internal/search -run Tune -timeout 0
+    PLAN=fortress.csv go test ./internal/search -run Plan -v
+
+Pick a plan on one sample of deals and see how it does on another one. A
+plan that wins two deals in a hundred more on the deals that it was picked
+on may win fewer elsewhere.
+
+`TestReplayFC` in `replay_test.go` plays a way to win that Freecell Solver
+found in the game of cards4win and tells the score of every position on the
+way. That shows where the score sends a search the wrong way.
+
 The way to win that it finds is then made shorter, so that it is the most
 obvious one it can make of it: moves that lead back to a position that was
 there before are left out, and then every single move that the game can be
@@ -60,6 +95,8 @@ won without.
 A game ends as `won`, as `exhausted` (every move that the solver tries was
 tried and none wins; as it leaves out some moves, a game like that may still
 be won another way) or as `gave_up` (it ran into `-nodes` or `-timeout`).
+Only a scan that is not strict can end a search as `exhausted`. All scans of
+a game share the `-nodes` of a search.
 
 ## The database
 

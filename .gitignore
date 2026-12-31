@@ -33,7 +33,8 @@ coverage.*
 Thumbs.db
 desktop.ini
 
-# SQLite side files of the solver
+# The solver: its build, its database and the side files of SQLite
+/solver/solver
 *.db-wal
 *.db-shm
 solver/solutions.db
