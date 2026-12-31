@@ -88,7 +88,8 @@ the line that cards4win reads as a saved game, like `freecell_1:m1c0,M1c4,...`.
 
 `solver daily` writes `internal/solitaire/daily.csv`, which cards4win embeds:
 a row with `day` and the names of the games, and then a row for every day
-of 2027 to 2029 with a number for each game. The number is one that the
+from 31 December 2026 to the end of 2029 with a number for each game (the
+first day was added with `-first 2026-12-31`). The number is one that the
 solver won, picked by a hash of the day and the game, and no number of a
 game comes twice. When a game has no won game left the field stays empty,
 and cards4win does not offer that day. What is in the file already stays as
