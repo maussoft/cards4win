@@ -22,7 +22,7 @@ sent anywhere.
   the stock, Pas Seul, Yukon, FreeCell, Eight Off, Baker's Dozen, Fortress,
   Spider with one, two or four suits, Carpet and Golf. Select Game (F3) lists
   them by family with how many of their deals can be won: the share of the
-  first 2000 games that the solver in `solver/` won.
+  first 10,000 games that the solver in `solver/` won.
 - Drag cards with the mouse. A double click or a right click puts a card
   away, and a click on the stock or the space bar deals.
 - Undo and redo without a limit, back to the first card, and Restart Game to
