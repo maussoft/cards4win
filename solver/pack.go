@@ -122,19 +122,29 @@ func winnableLists(path string, vs []*solitaire.Variant, from, to int) (map[stri
 
 func dailyCmd(fs *flag.FlagSet) func([]string) error {
 	path := dbFlag(fs)
-	first := fs.String("first", "2027-01-01", "the first `day`")
-	last := fs.String("last", "2029-12-31", "the last `day`")
+	first := fs.String("first", "", "the first `day`; by default the first day in the list, or today")
+	last := fs.String("last", "", "the last `day`; by default the last day in the list")
 	to := fs.Int("to", solitaire.MaxNumber, "pick from the games won up to this `number`")
 	out := fs.String("o", "../internal/solitaire/daily.csv", "the `file` of the list; what is in it already stays as it is")
 	return func([]string) error {
-		start, err1 := time.Parse(time.DateOnly, *first)
-		end, err2 := time.Parse(time.DateOnly, *last)
-		if err1 != nil || err2 != nil || end.Before(start) {
-			return fmt.Errorf("-first %s -last %s: give days like 2027-01-01, the first before the last", *first, *last)
-		}
 		list, err := readDaily(*out)
 		if err != nil {
 			return err
+		}
+		days := slices.Sorted(maps.Keys(list.days))
+		if *first == "" {
+			*first = time.Now().Format(time.DateOnly)
+			if len(days) > 0 {
+				*first = days[0]
+			}
+		}
+		if *last == "" && len(days) > 0 {
+			*last = days[len(days)-1]
+		}
+		start, err1 := time.Parse(time.DateOnly, *first)
+		end, err2 := time.Parse(time.DateOnly, *last)
+		if err1 != nil || err2 != nil || end.Before(start) {
+			return fmt.Errorf("-first %q -last %q: give days like %s, the first before the last", *first, *last, time.Now().Format(time.DateOnly))
 		}
 		won, err := winnableLists(*path, solitaire.Variants, 1, *to)
 		if err != nil {

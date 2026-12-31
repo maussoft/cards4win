@@ -1,20 +1,28 @@
 package solitaire
 
 import (
+	"maps"
+	"slices"
 	"testing"
 	"time"
 )
 
-// The list has every game, every day from 31 December 2026 to 2029, and no
-// number of a game twice.
+// The list has every game on every day from its first day to its last, and
+// no number of a game twice.
 func TestDaily(t *testing.T) {
 	list, err := parseDaily(dailyText)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if len(list) == 0 {
+		t.Fatal("no days in the list")
+	}
+	days := slices.Sorted(maps.Keys(list))
+	first, _ := time.Parse(time.DateOnly, days[0])
+	last, _ := time.Parse(time.DateOnly, days[len(days)-1])
 	seen := map[string]map[int]string{}
 	missing := 0
-	for day := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC); day.Year() <= 2029; day = day.AddDate(0, 0, 1) {
+	for day := first; !day.After(last); day = day.AddDate(0, 0, 1) {
 		date := day.Format(time.DateOnly)
 		if _, ok := list[date]; !ok {
 			t.Fatalf("%s is not in the list", date)
@@ -37,10 +45,13 @@ func TestDaily(t *testing.T) {
 	if missing > 0 {
 		t.Logf("%d days of a game without a Game of the Day", missing)
 	}
-	if _, ok := Daily(Variants[0], "2026-12-30"); ok {
+	if _, ok := Daily(Variants[0], first.AddDate(0, 0, -1).Format(time.DateOnly)); ok {
 		t.Error("a Game of the Day before the list")
 	}
-	if _, ok := Daily(nil, "2027-01-01"); ok {
+	if _, ok := Daily(Variants[0], last.AddDate(0, 0, 1).Format(time.DateOnly)); ok {
+		t.Error("a Game of the Day after the list")
+	}
+	if _, ok := Daily(nil, days[0]); ok {
 		t.Error("a Game of the Day of no game")
 	}
 }
