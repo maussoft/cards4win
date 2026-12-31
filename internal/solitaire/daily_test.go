@@ -1,25 +1,58 @@
 package solitaire
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
+// The list has every game, every day of 2027 to 2029, and no number of a
+// game twice.
 func TestDaily(t *testing.T) {
-	for _, name := range dailyGames {
-		if Find(name) == nil {
-			t.Errorf("no game %q", name)
+	list, err := parseDaily(dailyText)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]map[int]string{}
+	missing := 0
+	for day := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC); day.Year() <= 2029; day = day.AddDate(0, 0, 1) {
+		date := day.Format(time.DateOnly)
+		if _, ok := list[date]; !ok {
+			t.Fatalf("%s is not in the list", date)
+		}
+		for _, v := range Variants {
+			n, ok := Daily(v, date)
+			if !ok {
+				missing++
+				continue
+			}
+			if seen[v.Name] == nil {
+				seen[v.Name] = map[int]string{}
+			}
+			if other, twice := seen[v.Name][n]; twice {
+				t.Errorf("%s %d is the Game of the Day on %s and on %s", v.Name, n, other, date)
+			}
+			seen[v.Name][n] = date
 		}
 	}
-	// As acecardgames deals them.
-	for day, want := range map[string]struct {
-		name   string
-		number int
-	}{
-		"2026-12-28": {"klondike-3", 214388},
-		"2027-01-01": {"klondike-3", 535683},
-		"2025-03-09": {"spider-1", 601224},
-	} {
-		v, n := Daily(day)
-		if v == nil || v.Name != want.name || n != want.number {
-			t.Errorf("%s: %v %d, want %v", day, v, n, want)
+	if missing > 0 {
+		t.Logf("%d days of a game without a Game of the Day", missing)
+	}
+	if _, ok := Daily(Variants[0], "2026-12-31"); ok {
+		t.Error("a Game of the Day before the list")
+	}
+	if _, ok := Daily(nil, "2027-01-01"); ok {
+		t.Error("a Game of the Day of no game")
+	}
+}
+
+func TestParseDaily(t *testing.T) {
+	list, err := parseDaily("day,freecell,golf\n2027-01-01,5,\n")
+	if err != nil || list["2027-01-01"]["freecell"] != 5 || len(list["2027-01-01"]) != 1 {
+		t.Errorf("%v %v", list, err)
+	}
+	for _, bad := range []string{"", "freecell\n", "day,chess\n", "day,freecell\n2027-01-01\n", "day,freecell\n2027-01-01,0\n", "day,freecell\nmonday,1\n", "day,freecell\n2027-01-01,x\n"} {
+		if _, err := parseDaily(bad); err == nil {
+			t.Errorf("%q is read", bad)
 		}
 	}
 }

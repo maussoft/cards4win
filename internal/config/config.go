@@ -67,8 +67,11 @@ func (s *Settings) GameKey(variant string) string {
 	return fmt.Sprintf("%s/%d", variant, s.Player)
 }
 
-// DailyKey is the key in Daily of a day of the player.
-func (s *Settings) DailyKey(day string) string { return fmt.Sprintf("%d/%s", s.Player, day) }
+// DailyKey is the key in Daily of the Game of the Day of a game on a day,
+// of the player.
+func (s *Settings) DailyKey(variant, day string) string {
+	return fmt.Sprintf("%d/%s/%s", s.Player, variant, day)
+}
 
 // Dir returns the folder of the settings file.
 func Dir() (string, error) {

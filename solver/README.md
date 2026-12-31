@@ -8,11 +8,14 @@ one that can be played in cards4win.
 
     cd solver
     go build
-    ./solver solve                  # games 1 to 1000 of every game
+    ./solver solve                  # games 1 to 2000 of every game, what is not done yet
     ./solver stats                  # how many were won, per game
     ./solver winnable               # the numbers of the games that were won
     ./solver show -steps freecell 1 # the moves that win a game, in words
     ./solver verify                 # play every stored way to win again
+
+    ./solver pack -o winnable.txt   # the games that were won, as bitsets
+    ./solver daily                  # fill in the Game of the Day of cards4win
 
 `./solver help solve` lists the flags: which games (`-games
 spider-2,golf`), which numbers (`-from`, `-to`), how many workers, and how
@@ -80,3 +83,15 @@ game makes itself follow from them), each as its place in the list of moves
 that the rules allow at that point, mostly one byte, and deflated when that
 is smaller. That is about one byte for a move. `solver show` unpacks them to
 the line that cards4win reads as a saved game, like `freecell_1:m1c0,M1c4,...`.
+
+## The Game of the Day
+
+`solver daily` writes `internal/solitaire/daily.csv`, which cards4win embeds:
+a row with `day` and the names of the games, and then a row for every day
+of 2027 to 2029 with a number for each game. The number is one that the
+solver won, picked by a hash of the day and the game, and no number of a
+game comes twice. When a game has no won game left the field stays empty,
+and cards4win does not offer that day. What is in the file already stays as
+it is, also when more games are won later: a second run only fills in what
+is missing. So to fill in empty fields, solve more games first, like
+`./solver solve -to 3000`, and run `./solver daily` again.

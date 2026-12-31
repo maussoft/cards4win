@@ -2,9 +2,10 @@
 
 package ui
 
-// Game of the Day: a game for every day, the same for everybody, in a
-// calendar that shows which days were played and won. The calendar is
-// painted by the window itself.
+// Game of the Day: a game for every day and every game, the same for
+// everybody, in a calendar of the game on the table that shows which days
+// were played and won. A day without a Game of the Day of the game cannot
+// be played. The calendar is painted by the window itself.
 
 import (
 	"fmt"
@@ -26,17 +27,28 @@ var (
 	playedColor = rgb(230, 160, 0)
 )
 
-// showDaily shows the calendar, and deals the game of the day that is
-// chosen.
+// showDaily shows the calendar of the game on the table, and deals the
+// Game of the Day that is chosen.
 func (a *App) showDaily() {
+	v := a.game.Variant
 	const pad, cell, row, top = 16, 40, 30, 74 // at 96 dpi
 	width := 2*pad + 7*cell
 	height := top + 6*row + 132
-	wnd := newModal(a.wnd, ui.OptsModal().Title(i18n.T("Game of the Day")).Size(ui.Dpi(width, height)))
+	title := i18n.T("Game of the Day")
+	if a.cfg.Player > 1 {
+		title = i18n.T("Game of the Day of Player %d", a.cfg.Player)
+	}
+	wnd := newModal(a.wnd, ui.OptsModal().Title(title).Size(ui.Dpi(width, height)))
 
 	today := time.Now()
 	month := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.Local)
 	selected := today.Format(dayFormat)
+	// playable tells whether a day can be played: it has come, and the
+	// game has a Game of the Day then.
+	playable := func(date string) bool {
+		_, ok := solitaire.Daily(v, date)
+		return ok && date <= today.Format(dayFormat)
+	}
 
 	prev := ui.NewButton(wnd, ui.OptsButton().Text("<").Position(ui.Dpi(pad, 12)).Width(ui.DpiX(32)))
 	next := ui.NewButton(wnd, ui.OptsButton().Text(">").Position(ui.Dpi(width-pad-32, 12)).Width(ui.DpiX(32)))
@@ -56,7 +68,7 @@ func (a *App) showDaily() {
 	}
 	redraw := func() {
 		wnd.Hwnd().InvalidateRect(nil, true)
-		play.Hwnd().EnableWindow(selected <= today.Format(dayFormat))
+		play.Hwnd().EnableWindow(playable(selected))
 	}
 	prev.On().BnClicked(func() { month = month.AddDate(0, -1, 0); redraw() })
 	next.On().BnClicked(func() { month = month.AddDate(0, 1, 0); redraw() })
@@ -69,7 +81,7 @@ func (a *App) showDaily() {
 	wnd.On().WmCommandAccelMenu(uint16(co.ID_CANCEL), func() { closeModal(wnd) }) // Esc
 	chosen := ""
 	play.On().BnClicked(func() {
-		if selected <= today.Format(dayFormat) {
+		if playable(selected) {
 			chosen = selected
 			closeModal(wnd)
 		}
@@ -89,7 +101,7 @@ func (a *App) showDaily() {
 	}
 	wnd.On().WmLButtonDown(func(p ui.WmMouse) { pick(p) })
 	wnd.On().WmLButtonDblClk(func(p ui.WmMouse) {
-		if pick(p) && selected <= today.Format(dayFormat) {
+		if pick(p) && playable(selected) {
 			chosen = selected
 			closeModal(wnd)
 		}
@@ -101,6 +113,7 @@ func (a *App) showDaily() {
 		for _, c := range wnd.Hwnd().EnumChildWindows() {
 			c.SendMessage(co.WM_SETFONT, win.WPARAM(normal), 1)
 		}
+		play.Hwnd().EnableWindow(playable(selected))
 		wnd.UiThread(func() { play.Focus() })
 		return 0
 	})
@@ -135,7 +148,7 @@ func (a *App) showDaily() {
 			date := day.Format(dayFormat)
 			rc := cellRect(i)
 			inner := win.RECT{Left: rc.Left + 3, Top: rc.Top + 2, Right: rc.Right - 3, Bottom: rc.Bottom - 2}
-			switch a.cfg.Daily[a.cfg.DailyKey(date)] {
+			switch a.cfg.Daily[a.cfg.DailyKey(v.Name, date)] {
 			case "won":
 				fillRect(hdc, &inner, wonColor)
 			case "played":
@@ -147,8 +160,8 @@ func (a *App) showDaily() {
 				frameRect(hdc, inner, colors.textDim, 1)
 			}
 			setTextColor(hdc, colors.text)
-			if date > today.Format(dayFormat) {
-				setTextColor(hdc, colors.textOff)
+			if !playable(date) {
+				setTextColor(hdc, colors.textOff) // to come, or no game
 			}
 			drawText(hdc, fmt.Sprint(day.Day()), rc, center)
 		}
@@ -165,25 +178,25 @@ func (a *App) showDaily() {
 		legend(pad, wonColor, won)
 		legend(pad+max(70, 18+measure(won)+16), playedColor, i18n.T("Played, not won yet"))
 		day, _ := time.ParseInLocation(dayFormat, selected, time.Local)
-		v, number := solitaire.Daily(selected)
-		title := "?"
-		if v != nil {
-			title = i18n.T(v.Title)
-		}
+		title := i18n.T(v.Title)
 		setTextColor(hdc, colors.text)
 		drawText(hdc, dateText(day), px(pad, y+26, width-2*pad, 20), dtVCenter|dtSingleLine)
-		result := map[string]string{"won": i18n.T("won"), "played": i18n.T("played, not won yet")}[a.cfg.Daily[a.cfg.DailyKey(selected)]]
-		if result == "" {
-			result = i18n.T("not played yet")
+		text := i18n.T("%s: no Game of the Day", title)
+		if number, ok := solitaire.Daily(v, selected); ok {
+			result := map[string]string{"won": i18n.T("won"), "played": i18n.T("played, not won yet")}[a.cfg.Daily[a.cfg.DailyKey(v.Name, selected)]]
+			if result == "" {
+				result = i18n.T("not played yet")
+			}
+			text = i18n.T("%s, game %d: %s", title, number, result)
 		}
 		setTextColor(hdc, colors.textDim)
-		drawText(hdc, i18n.T("%s, game %d: %s", title, number, result), px(pad, y+46, width-2*pad, 20), dtVCenter|dtSingleLine)
+		drawText(hdc, text, px(pad, y+46, width-2*pad, 20), dtVCenter|dtSingleLine)
 	})
 	wnd.ShowModal()
 	deleteObject(normal)
 	deleteObject(bold)
 	if chosen != "" {
-		a.playDaily(chosen)
+		a.playDaily(v, chosen)
 	}
 }
 
@@ -207,11 +220,11 @@ func dateText(day time.Time) string {
 	return i18n.T("%[1]s %[2]d %[3]s %[4]d", weekday, day.Day(), month, day.Year())
 }
 
-// playDaily deals the Game of the Day of a day. The game that is
-// left is kept, unless it is of the same game: then it is given up.
-func (a *App) playDaily(day string) {
-	v, number := solitaire.Daily(day)
-	if v == nil {
+// playDaily deals the Game of the Day of a game on a day. The game that
+// is left is kept, unless it is of the same game: then it is given up.
+func (a *App) playDaily(v *solitaire.Variant, day string) {
+	number, ok := solitaire.Daily(v, day)
+	if !ok {
 		return
 	}
 	if v == a.game.Variant {

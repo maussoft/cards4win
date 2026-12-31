@@ -651,8 +651,8 @@ func (a *App) play(m solitaire.Move) bool {
 		a.counted = true
 		a.stats.Start(a.game.Variant.Name)
 		a.saveStats()
-		if a.daily != "" && a.cfg.Daily[a.cfg.DailyKey(a.daily)] != "won" {
-			a.cfg.Daily[a.cfg.DailyKey(a.daily)] = "played"
+		if a.daily != "" && a.cfg.Daily[a.cfg.DailyKey(a.game.Variant.Name, a.daily)] != "won" {
+			a.cfg.Daily[a.cfg.DailyKey(a.game.Variant.Name, a.daily)] = "played"
 		}
 	}
 	switch {
@@ -718,7 +718,7 @@ func (a *App) checkWon() {
 		a.stats.Win(a.game.Variant.Name, a.seconds(), a.game.Count())
 		a.saveStats()
 		if a.daily != "" {
-			a.cfg.Daily[a.cfg.DailyKey(a.daily)] = "won"
+			a.cfg.Daily[a.cfg.DailyKey(a.game.Variant.Name, a.daily)] = "won"
 		}
 	}
 	a.playSound(soundWin)

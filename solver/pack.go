@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/base64"
+	"encoding/csv"
 	"errors"
 	"flag"
 	"fmt"
@@ -29,7 +30,7 @@ import (
 
 func packCmd(fs *flag.FlagSet) func([]string) error {
 	path, games := dbFlag(fs), gamesFlag(fs)
-	to := fs.Int("to", 1000, "how many games, from game 1")
+	to := fs.Int("to", 2000, "how many games, from game 1")
 	out := fs.String("o", "-", "the `file` to write, - is the standard output")
 	return func([]string) error {
 		vs, err := variants(*games)
@@ -105,104 +106,175 @@ func winnableLists(path string, vs []*solitaire.Variant, from, to int) (map[stri
 
 // ---- daily ----
 
-// The Game of the Day is a list, a line per day: the day, the game and its
-// number, like "2027-01-01 klondike-3 880". Once a day is in the list it
-// stays as it is, also when more games are won later: daily only adds the
-// days that are not in the file yet.
+// The Game of the Day is a list with a game for every day and every kind
+// of game, as CSV: a row with "day" and the names of the games, and then a
+// row per day with the day and a number for each of them:
+//
+//	day,klondike-1,klondike-3,pas-seul,...
+//	2027-01-01,412,77,1630,...
+//
+// The number of a game is one that can be won, and no number of a game
+// comes back on another day. When no game is left that can be won the day
+// has nothing for that game: there is no Game of the Day then, and the
+// calendar does not offer the day. Once a number is in the list it stays
+// as it is, also when more games are won later: daily only fills in what
+// is missing, the empty fields as well.
 
 func dailyCmd(fs *flag.FlagSet) func([]string) error {
 	path := dbFlag(fs)
 	first := fs.String("first", "2027-01-01", "the first `day`")
-	last := fs.String("last", "2030-12-31", "the last `day`")
-	from, to := rangeFlags(fs)
-	out := fs.String("o", "daily.txt", "the `file` of the list; the days that are in it already stay as they are")
+	last := fs.String("last", "2029-12-31", "the last `day`")
+	to := fs.Int("to", solitaire.MaxNumber, "pick from the games won up to this `number`")
+	out := fs.String("o", "../internal/solitaire/daily.csv", "the `file` of the list; what is in it already stays as it is")
 	return func([]string) error {
 		start, err1 := time.Parse(time.DateOnly, *first)
 		end, err2 := time.Parse(time.DateOnly, *last)
 		if err1 != nil || err2 != nil || end.Before(start) {
 			return fmt.Errorf("-first %s -last %s: give days like 2027-01-01, the first before the last", *first, *last)
 		}
-		days, err := readDaily(*out)
+		list, err := readDaily(*out)
 		if err != nil {
 			return err
 		}
-		lists, err := winnableLists(*path, solitaire.Variants, *from, *to)
+		won, err := winnableLists(*path, solitaire.Variants, 1, *to)
 		if err != nil {
 			return err
 		}
-		added, fallback := 0, 0
+		var dates []string
 		for day := start; !day.After(end); day = day.AddDate(0, 0, 1) {
-			date := day.Format(time.DateOnly)
-			if _, ok := days[date]; ok {
-				continue
-			}
-			v, number, won := daily(date, lists)
-			days[date] = dailyGame{v.Name, number}
-			added++
-			if !won {
-				fallback++
-			}
+			dates = append(dates, day.Format(time.DateOnly))
 		}
-		dates := slices.Sorted(maps.Keys(days))
-		if err := writeTo(*out, func(w io.Writer) error {
-			for _, date := range dates {
-				if _, err := fmt.Fprintf(w, "%s %s %d\n", date, days[date].name, days[date].number); err != nil {
-					return err
-				}
-			}
-			return nil
-		}); err != nil {
+		added, missing := list.fill(dates, solitaire.Variants, won)
+		if err := writeTo(*out, list.write); err != nil {
 			return err
 		}
-		fmt.Fprintf(os.Stderr, "%s: %d days, %d added, %d of them with a number that is not known to be won\n",
-			*out, len(days), added, fallback)
+		fmt.Fprintf(os.Stderr, "%s: %d days, %d games added, %d missing (no game left that can be won)\n",
+			*out, len(list.days), added, missing)
 		return nil
 	}
 }
 
-type dailyGame struct {
-	name   string
-	number int
+// dailyList is the Game of the Day: by day, by game, a number. A game
+// that is not in the map of a day has none that day.
+type dailyList struct {
+	games []string
+	days  map[string]map[string]int
 }
 
-// readDaily reads a list of daily, or nothing when there is no file yet.
-func readDaily(path string) (map[string]dailyGame, error) {
-	days := map[string]dailyGame{}
-	data, err := os.ReadFile(path)
+// fill gives every game a number on every day that has none: one that can
+// be won and is not on another day, picked by a hash of the day and the
+// game. When no game is left that can be won, the day stays without one.
+// It returns how many numbers were added, and how many are missing.
+func (l *dailyList) fill(dates []string, vs []*solitaire.Variant, won map[string][]int) (added, missing int) {
+	for _, v := range vs {
+		if !slices.Contains(l.games, v.Name) {
+			l.games = append(l.games, v.Name)
+		}
+	}
+	for _, v := range vs {
+		used := map[int]bool{}
+		for _, games := range l.days {
+			if n := games[v.Name]; n > 0 {
+				used[n] = true
+			}
+		}
+		var free []int // the games that can be won and are on no day yet
+		for _, n := range won[v.Name] {
+			if !used[n] {
+				free = append(free, n)
+			}
+		}
+		for _, date := range dates {
+			games := l.days[date]
+			if games == nil {
+				games = map[string]int{}
+				l.days[date] = games
+			}
+			if games[v.Name] > 0 {
+				continue
+			}
+			if len(free) == 0 {
+				missing++
+				continue
+			}
+			i := int(dayHash(date, v.Name) % uint32(len(free)))
+			games[v.Name] = free[i]
+			free = slices.Delete(free, i, i+1)
+			added++
+		}
+	}
+	return added, missing
+}
+
+// dayHash is FNV-1a of the day and the name of a game.
+func dayHash(date, game string) uint32 {
+	h := uint32(2166136261)
+	for _, b := range []byte(date + " " + game) {
+		h = (h ^ uint32(b)) * 16777619
+	}
+	return h
+}
+
+func (l *dailyList) write(w io.Writer) error {
+	c := csv.NewWriter(w)
+	c.Write(append([]string{"day"}, l.games...))
+	for _, date := range slices.Sorted(maps.Keys(l.days)) {
+		row := []string{date}
+		for _, g := range l.games {
+			if n := l.days[date][g]; n > 0 {
+				row = append(row, strconv.Itoa(n))
+			} else {
+				row = append(row, "")
+			}
+		}
+		c.Write(row)
+	}
+	c.Flush()
+	return c.Error()
+}
+
+// readDaily reads a list of daily, or an empty one when there is no file.
+func readDaily(path string) (*dailyList, error) {
+	l := &dailyList{days: map[string]map[string]int{}}
+	f, err := os.Open(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return days, nil
+		return l, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	for i, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
-		if line == "" {
-			continue
-		}
-		fields := strings.Fields(line)
-		var number int
-		if len(fields) == 3 {
-			number, err = strconv.Atoi(fields[2])
-		}
-		if _, perr := time.Parse(time.DateOnly, fields[0]); len(fields) != 3 || perr != nil || err != nil || solitaire.Find(fields[1]) == nil {
-			return nil, fmt.Errorf("%s:%d: not a day, a game and a number: %q", path, i+1, line)
-		}
-		days[fields[0]] = dailyGame{fields[1], number}
+	defer f.Close()
+	rows, err := csv.NewReader(f).ReadAll()
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-	return days, nil
-}
-
-// daily returns the Game of the Day of a day, and whether it can be won.
-// The game is that of solitaire.Daily, so the games take turns as they
-// did. The number of solitaire.Daily picks one of the games that can be
-// won; when none of that game are known it stays as it is.
-func daily(day string, lists map[string][]int) (*solitaire.Variant, int, bool) {
-	v, number := solitaire.Daily(day)
-	list := lists[v.Name]
-	if len(list) == 0 {
-		return v, number, false
+	if len(rows) == 0 || len(rows[0]) < 2 || rows[0][0] != "day" {
+		return nil, fmt.Errorf("%s:1: not the names of the games", path)
 	}
-	return v, list[number%len(list)], true
+	for _, g := range rows[0][1:] {
+		if solitaire.Find(g) == nil {
+			return nil, fmt.Errorf("%s:1: unknown game %q", path, g)
+		}
+	}
+	l.games = rows[0][1:]
+	for i, row := range rows[1:] {
+		if _, err := time.Parse(time.DateOnly, row[0]); err != nil {
+			return nil, fmt.Errorf("%s:%d: not a day: %q", path, i+2, row[0])
+		}
+		games := map[string]int{}
+		for j, g := range l.games {
+			if row[j+1] == "" {
+				continue // no game that day
+			}
+			n, err := strconv.Atoi(row[j+1])
+			if err != nil || n < 1 || n > solitaire.MaxNumber {
+				return nil, fmt.Errorf("%s:%d: not a game number: %q", path, i+2, row[j+1])
+			}
+			games[g] = n
+		}
+		l.days[row[0]] = games
+	}
+	return l, nil
 }
 
 // writeTo writes to a file, or to the standard output for "-".

@@ -41,9 +41,11 @@ sent anywhere.
   numbers of FreeCell are those of the FreeCell of Windows: game 1 is the
   same game there, and so is every other one. Every number deals the same
   game as on acecardgames.com.
-- Game of the Day: one game for every day, the same for everybody and the
-  same as on acecardgames.com, in a calendar that shows the days you played and
-  won.
+- Game of the Day: a deal for every game on every day of 2027 to 2029, the
+  same for everybody, in a calendar of the game on the table that shows the
+  days you played and won. Every Game of the Day can be won: the deals are
+  picked from the games that the solver won, and no deal of a game comes
+  twice. A day without one cannot be played.
 - A game that you leave is kept, one for each game, also when you close the
   window. It goes on where it was, with its time and its moves.
 - Four players, each with their own games and statistics (Options, Player).

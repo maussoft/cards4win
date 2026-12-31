@@ -38,11 +38,11 @@ func TestSaveAndLoad(t *testing.T) {
 
 func TestKeys(t *testing.T) {
 	s := Default()
-	if s.GameKey("freecell") != "freecell" || s.DailyKey("2026-12-28") != "1/2026-12-28" {
+	if s.GameKey("freecell") != "freecell" || s.DailyKey("golf", "2027-12-28") != "1/golf/2027-12-28" {
 		t.Error("the first player")
 	}
 	s.Player = 3
-	if s.GameKey("freecell") != "freecell/3" || s.DailyKey("2026-12-28") != "3/2026-12-28" {
+	if s.GameKey("freecell") != "freecell/3" || s.DailyKey("golf", "2027-12-28") != "3/golf/2027-12-28" {
 		t.Error("the third player")
 	}
 }
