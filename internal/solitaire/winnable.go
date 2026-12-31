@@ -9,11 +9,11 @@ var winnable = map[string]int{
 	"yukon":        87,
 	"freecell":     100,
 	"eight-off":    100,
-	"bakers-dozen": 80,
+	"bakers-dozen": 91,
 	"fortress":     99,
 	"spider-1":     100,
 	"spider-2":     99,
-	"spider-4":     52,
+	"spider-4":     74,
 	"carpet":       95,
 	"golf":         66,
 }
