@@ -57,6 +57,10 @@ var one = &plan{scans: []scan{{name: "best"}}, step: 1 << 30}
 // scan. They come from measuring a lot of scans one by one on a sample of
 // deals (TestTune) and taking the few that win the most deals together in
 // the fewest games (TestPlan).
+//
+// Klondike has none: the plans that were best on the sample won 799 of
+// the deals 201 to 1200 with one card and 741 with three, and one scan
+// wins 804 and 737.
 var plans = map[string]*plan{
 	// What misleads a search in FreeCell is the card that goes up: the
 	// way to win often puts the columns in order for twenty moves without
@@ -73,26 +77,6 @@ var plans = map[string]*plan{
 		},
 		first: []turn{{2, 500}, {0, 450}, {3, 300}},
 		step:  2000,
-	},
-	// In Klondike with one card a king at the bottom of a column counts
-	// for more, next to a scan that goes deep and one that likes a short
-	// way.
-	"klondike-1": {
-		scans: []scan{
-			{name: "kings", tune: map[string]int{"king": 20}},
-			{name: "deep", deep: true},
-			{name: "short", tune: map[string]int{"depth": 4}},
-		},
-		first: []turn{{0, 150}, {1, 150}, {0, 650}},
-		step:  2000,
-	},
-	// With three cards no few scans did better than one: it goes deep,
-	// and counts the order of the columns for more than a card that is up.
-	"klondike-3": {
-		scans: []scan{
-			{name: "deep-order", deep: true, tune: map[string]int{"done": 10, "link": 10}},
-		},
-		step: 1 << 30,
 	},
 	// Pas Seul goes through the stock once, so a card that goes up early
 	// is often one that is missed later: the order of the columns counts
