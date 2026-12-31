@@ -46,7 +46,8 @@ sent anywhere.
   to the end of 2032, the same for everybody, in a calendar of the game on the table that shows the
   days you played and won. Every Game of the Day can be won: the deals are
   picked from the games that the solver won, and no deal of a game comes
-  twice. A day without one cannot be played.
+  twice. Days to come can be played in advance, a day without a deal cannot
+  be played.
 - A game that you leave is kept, one for each game, also when you close the
   window. It goes on where it was, with its time and its moves.
 - Four players, each with their own games and statistics (Options, Player).

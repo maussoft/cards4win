@@ -43,11 +43,11 @@ func (a *App) showDaily() {
 	today := time.Now()
 	month := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.Local)
 	selected := today.Format(dayFormat)
-	// playable tells whether a day can be played: it has come, and the
-	// game has a Game of the Day then.
+	// playable tells whether a day can be played: the game has a Game of
+	// the Day then. Days to come can be played in advance.
 	playable := func(date string) bool {
 		_, ok := solitaire.Daily(v, date)
-		return ok && date <= today.Format(dayFormat)
+		return ok
 	}
 
 	prev := ui.NewButton(wnd, ui.OptsButton().Text("<").Position(ui.Dpi(pad, 12)).Width(ui.DpiX(32)))
@@ -161,7 +161,7 @@ func (a *App) showDaily() {
 			}
 			setTextColor(hdc, colors.text)
 			if !playable(date) {
-				setTextColor(hdc, colors.textOff) // to come, or no game
+				setTextColor(hdc, colors.textOff) // no game
 			}
 			drawText(hdc, fmt.Sprint(day.Day()), rc, center)
 		}
