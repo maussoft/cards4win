@@ -14,7 +14,7 @@ one that can be played in cards4win.
     ./solver show -steps freecell 1 # the moves that win a game, in words
     ./solver verify                 # play every stored way to win again
 
-    ./solver pack -o winnable.txt   # the games that were won, as bitsets
+    ./solver pack -to 32000 -o winnable.txt # the games that were won, as bitsets
     ./solver daily                  # fill in the Game of the Day of cards4win
 
 `./solver help solve` lists the flags: which games (`-games
