@@ -10,11 +10,12 @@ const gridRow = 0.975
 // eight cells, four of which start with a card.
 func EightOffGame() *Variant {
 	return &Variant{
-		Name:    "eight-off",
-		Title:   "Eight Off",
-		Group:   "FreeCell",
-		Decks:   1,
-		WinRate: 0.33,
+		Name:       "eight-off",
+		Title:      "Eight Off",
+		Group:      "FreeCell",
+		Decks:      1,
+		WinRate:    0.33,
+		Difficulty: Medium,
 		Rules: `Eight Off is older than FreeCell and much like it.
 
 All cards are open in eight columns, on which you build down in suit. The eight cells on the left and on the right hold one card each, and four of them start with a card. The four stacks at the top collect a suit each, from the ace up to the king.

@@ -5,11 +5,12 @@ package solitaire
 // over one card at a time, once.
 func Carpet() *Variant {
 	return &Variant{
-		Name:    "carpet",
-		Title:   "Carpet",
-		Group:   "More Games",
-		Decks:   1,
-		WinRate: 0.5,
+		Name:       "carpet",
+		Title:      "Carpet",
+		Group:      "More Games",
+		Decks:      1,
+		WinRate:    0.5,
+		Difficulty: Easy,
 		Rules: `In Carpet the aces lie on the stacks that collect a suit from the start. The aim is to put all other cards on them, from the two up to the king.
 
 Click the stock on the left to turn a card over onto the waste. Only the top card of the waste can be taken: to its suit or to one of the twenty cells of the carpet in the middle. A cell holds one card, and a card in a cell can go to its suit. When the stock is empty, it is not turned over again.`,

@@ -3,11 +3,11 @@
 package ui
 
 // Select Game: every game in a list view of Windows, by family and the
-// easiest first in a family, with about how many games a good player wins.
+// easiest first in a family, with how hard it is.
 // A double click or Enter plays the chosen game.
 
 import (
-	"fmt"
+	"cmp"
 	"slices"
 	"unsafe"
 
@@ -30,13 +30,7 @@ func listedGames() []*solitaire.Variant {
 			}
 		}
 		slices.SortStableFunc(family, func(x, y *solitaire.Variant) int {
-			switch {
-			case x.WinRate > y.WinRate:
-				return -1
-			case x.WinRate < y.WinRate:
-				return 1
-			}
-			return 0
+			return cmp.Or(cmp.Compare(x.Difficulty, y.Difficulty), cmp.Compare(y.WinRate, x.WinRate))
 		})
 		list = append(list, family...)
 	}
@@ -48,12 +42,13 @@ func (a *App) selectGame() {
 	const pad, height = 12, 360 // at 96 dpi
 	games := listedGames()
 	// The columns of the game and its family, wide enough for their names.
-	nameW, familyW, chanceW := 400-2*pad-4-20-100-90, 100, max(90, measure(i18n.T("Winnable"))+16)
+	nameW, familyW, hardW := 400-2*pad-4-20-100-90, 100, max(90, measure(i18n.T("Difficulty"))+16)
 	for _, v := range games {
 		nameW = max(nameW, measure(i18n.T("%s (playing)", i18n.T(v.Title)))+16)
 		familyW = max(familyW, measure(i18n.T(v.Group))+16)
+		hardW = max(hardW, measure(i18n.T(v.Difficulty.String()))+16)
 	}
-	width := 2*pad + 4 + 20 + nameW + familyW + chanceW
+	width := 2*pad + 4 + 20 + nameW + familyW + hardW
 	wnd := newModal(a.wnd, ui.OptsModal().Title(i18n.T("Select Game")).Size(ui.Dpi(width, height)))
 	list := ui.NewListView(wnd, ui.OptsListView().
 		Position(ui.Dpi(pad, pad)).Size(ui.Dpi(width-2*pad, height-3*pad-26)).
@@ -91,7 +86,7 @@ func (a *App) selectGame() {
 		// The border and room for a scroll bar are left over.
 		list.AddCol(i18n.T("Game"), ui.DpiX(nameW))
 		list.AddCol(i18n.T("Family"), ui.DpiX(familyW))
-		list.AddCol(i18n.T("Winnable"), ui.DpiX(chanceW))
+		list.AddCol(i18n.T("Difficulty"), ui.DpiX(hardW))
 		current := 0
 		for i, v := range games {
 			name := i18n.T(v.Title)
@@ -99,7 +94,7 @@ func (a *App) selectGame() {
 				name = i18n.T("%s (playing)", name)
 				current = i
 			}
-			list.AddItem(name, i18n.T(v.Group), fmt.Sprintf("%d%%", v.Winnable()))
+			list.AddItem(name, i18n.T(v.Group), i18n.T(v.Difficulty.String()))
 		}
 		// The game on the table is chosen. The message is sent here
 		// directly, as the Select and Focus of windigo panicked on its

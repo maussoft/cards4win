@@ -77,6 +77,9 @@ func texts(t *testing.T) []string {
 	for _, g := range solitaire.Groups {
 		add(g)
 	}
+	for _, d := range solitaire.Difficulties {
+		add(d)
+	}
 	sources, _ := filepath.Glob("../solitaire/*.go")
 	refused := regexp.MustCompile(`refused: func[^}]*?return "([^"]+)"`)
 	for _, name := range sources {

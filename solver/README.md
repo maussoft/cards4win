@@ -14,7 +14,7 @@ one that can be played in cards4win.
     ./solver show -steps freecell 1 # the moves that win a game, in words
     ./solver verify                 # play every stored way to win again
 
-    ./solver pack -to 32000 -o winnable.txt # the games that were won, as bitsets
+    ./solver pack -to 32000 -o ../internal/solitaire/winnable.txt # the games that were won, as bitsets
     ./solver daily                  # fill in the Game of the Day of cards4win
 
 `./solver help solve` lists the flags: which games (`-games
@@ -121,6 +121,13 @@ game makes itself follow from them), each as its place in the list of moves
 that the rules allow at that point, mostly one byte, and deflated when that
 is smaller. That is about one byte for a move. `solver show` unpacks them to
 the line that cards4win reads as a saved game, like `freecell_1:m1c0,M1c4,...`.
+
+## The games that can be won
+
+`solver pack` writes `internal/solitaire/winnable.txt`, which cards4win
+embeds: New Game picks a number from it, so that a new game can always be
+won. It is a line per game, with a bit for every number that the solver won.
+acecardgames.com uses a copy of it.
 
 ## The Game of the Day
 

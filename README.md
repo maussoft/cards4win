@@ -21,8 +21,7 @@ sent anywhere.
 - 13 games: Klondike (the Solitaire of Windows) with one or three cards from
   the stock, Pas Seul, Yukon, FreeCell, Eight Off, Baker's Dozen, Fortress,
   Spider with one, two or four suits, Carpet and Golf. Select Game (F3) lists
-  them by family with how many of their deals can be won: the share of the
-  first 10,000 games that the solver in `solver/` won.
+  them by family with how hard they are: easy, medium or hard.
 - Drag cards with the mouse. A double click or a right click puts a card
   away, and a click on the stock or the space bar deals.
 - Undo and redo without a limit, back to the first card, and Restart Game to
@@ -37,6 +36,9 @@ sent anywhere.
   suit of Spider always leaves the table.
 - Closed cards turn over by themselves, or with a click when Options, Turn
   Cards Automatically is off.
+- A new game can always be won: New Game picks one of the first 32,000 deals
+  that the solver won. Game Number deals any number, also one that cannot be
+  won.
 - Every deal has a number, from 1 to 1000000. Game, Game Number deals a number
   again, so you can retry a game or give its number to someone else. The
   numbers of FreeCell are those of the FreeCell of Windows: game 1 is the

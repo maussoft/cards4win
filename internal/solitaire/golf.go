@@ -4,11 +4,12 @@ package solitaire
 // or one lower than its top card at a time.
 func GolfGame() *Variant {
 	return &Variant{
-		Name:    "golf",
-		Title:   "Golf",
-		Group:   "More Games",
-		Decks:   1,
-		WinRate: 0.04,
+		Name:       "golf",
+		Title:      "Golf",
+		Group:      "More Games",
+		Decks:      1,
+		WinRate:    0.04,
+		Difficulty: Easy,
 		Rules: `Golf is one of the best known patience games. It was first called One Foundation, as all cards go to one pile.
 
 Put all cards on the waste next to the stock. The top card of a column goes on the waste when it is one higher or one lower than the top card of the waste, whatever the suit. An ace and a king do not follow each other. Nothing is built on the columns.

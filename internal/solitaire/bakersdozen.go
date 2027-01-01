@@ -5,11 +5,12 @@ package solitaire
 // column stays empty.
 func BakersDozenGame() *Variant {
 	return &Variant{
-		Name:    "bakers-dozen",
-		Title:   "Baker's Dozen",
-		Group:   "Open Games",
-		Decks:   1,
-		WinRate: 0.2,
+		Name:       "bakers-dozen",
+		Title:      "Baker's Dozen",
+		Group:      "Open Games",
+		Decks:      1,
+		WinRate:    0.2,
+		Difficulty: Medium,
 		Rules: `Baker's Dozen is a simple game of skill in which all cards are open from the start. The kings lie at the bottom of the columns.
 
 On the thirteen columns you build down whatever the suit. The four stacks at the top collect a suit each, from the ace up to the king.

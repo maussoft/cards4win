@@ -4,7 +4,6 @@ package ui
 
 import (
 	"fmt"
-	"math/rand/v2"
 	"syscall"
 	"time"
 
@@ -478,8 +477,6 @@ func (a *App) variant() *solitaire.Variant {
 	return solitaire.Variants[0]
 }
 
-func randomNumber() int { return 1 + rand.IntN(solitaire.MaxNumber) }
-
 // open shows the game of a variant that was left, or deals a new one.
 func (a *App) open(v *solitaire.Variant) {
 	a.cfg.Variant = v.Name
@@ -490,7 +487,7 @@ func (a *App) open(v *solitaire.Variant) {
 			return
 		}
 	}
-	a.show(a.deal(v, randomNumber()), 0, false, true)
+	a.show(a.deal(v, v.RandomNumber()), 0, false, true)
 }
 
 // deal deals the game of a number, as the options say.
@@ -564,11 +561,12 @@ func (a *App) giveUp() {
 	}
 }
 
-// newGame deals a game: the one of a number, or with 0 any game.
+// newGame deals a game: the one of a number, or with 0 any game
+// that can be won.
 func (a *App) newGame(number int) {
 	a.giveUp()
 	if number == 0 {
-		number = randomNumber()
+		number = a.game.Variant.RandomNumber()
 	}
 	a.show(a.deal(a.game.Variant, number), 0, false, true)
 }
