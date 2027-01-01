@@ -4,12 +4,11 @@ package solitaire
 // or down whatever the suit, one card at a time.
 func FortressGame() *Variant {
 	return &Variant{
-		Name:       "fortress",
-		Title:      "Fortress",
-		Group:      "Open Games",
-		Decks:      1,
-		WinRate:    0.01,
-		Difficulty: Easy,
+		Name:    "fortress",
+		Title:   "Fortress",
+		Group:   "Open Games",
+		Decks:   1,
+		WinRate: 0.01,
 		Rules: `Fortress is a game with one deck, much like Beleaguered Castle. All cards are open from the start.
 
 On the ten columns you build up or down whatever the suit. The four stacks at the top collect a suit each, from the ace up to the king.

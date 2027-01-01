@@ -14,12 +14,11 @@ func SpiderGame(suits int) *Variant {
 	names := map[int]string{1: "One Suit", 2: "Two Suits", 4: "Four Suits"}
 	deal := map[int][]Suit{1: {Spades}, 2: {Spades, Hearts}, 4: {Clubs, Diamonds, Hearts, Spades}}
 	return &Variant{
-		Name:       fmt.Sprintf("spider-%d", suits),
-		Title:      "Spider, " + names[suits],
-		Group:      "Spider",
-		Decks:      2,
-		WinRate:    map[int]float64{1: 0.67, 2: 0.2, 4: 0.05}[suits],
-		Difficulty: Medium,
+		Name:    fmt.Sprintf("spider-%d", suits),
+		Title:   "Spider, " + names[suits],
+		Group:   "Spider",
+		Decks:   2,
+		WinRate: map[int]float64{1: 0.67, 2: 0.2, 4: 0.05}[suits],
 		Rules: map[int]string{
 			1: `Spider is a game with two decks and one of the best known patience games. With one suit it is the easiest way to learn it.
 

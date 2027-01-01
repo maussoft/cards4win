@@ -40,10 +40,6 @@ type Variant struct {
 	// WinRate is about how many of the games a good player wins, from 0
 	// to 1, for the order of the list of games.
 	WinRate float64
-	// Difficulty is how hard the game is, as SolSuite rates it, for the
-	// list of games. SolSuite does not have Pas Seul: that is rated like
-	// its other games of Klondike with one pass.
-	Difficulty Difficulty
 	// Redeal tells that a click on the empty stock turns the waste over.
 	Redeal bool
 	// Rules tells how the game is played, in a few paragraphs of plain
@@ -76,20 +72,6 @@ var Variants = []*Variant{
 	SpiderGame(1), SpiderGame(2), SpiderGame(4),
 	Carpet(), GolfGame(),
 }
-
-// Difficulty is how hard a game is.
-type Difficulty int
-
-const (
-	Easy Difficulty = iota
-	Medium
-	Hard
-)
-
-// Difficulties are the names of the difficulties, from easy to hard.
-var Difficulties = []string{"Easy", "Medium", "Hard"}
-
-func (d Difficulty) String() string { return Difficulties[d] }
 
 // Groups are the families of games, in the order of the menu.
 var Groups = []string{"Klondike", "FreeCell", "Open Games", "Spider", "More Games"}

@@ -21,7 +21,7 @@ sent anywhere.
 - 13 games: Klondike (the Solitaire of Windows) with one or three cards from
   the stock, Pas Seul, Yukon, FreeCell, Eight Off, Baker's Dozen, Fortress,
   Spider with one, two or four suits, Carpet and Golf. Select Game (F3) lists
-  them by family with how hard they are: easy, medium or hard.
+  them by family.
 - Drag cards with the mouse. A double click or a right click puts a card
   away, and a click on the stock or the space bar deals.
 - Undo and redo without a limit, back to the first card, and Restart Game to
@@ -37,19 +37,19 @@ sent anywhere.
 - Closed cards turn over by themselves, or with a click when Options, Turn
   Cards Automatically is off.
 - A new game can always be won: New Game picks one of the first 32,000 deals
-  that the solver won. Game Number deals any number, also one that cannot be
-  won.
+  that the program in [solver](solver) won. Game Number deals any number, also
+  one that cannot be won.
 - Every deal has a number, from 1 to 1000000. Game, Game Number deals a number
   again, so you can retry a game or give its number to someone else. The
   numbers of FreeCell are those of the FreeCell of Windows: game 1 is the
   same game there, and so is every other one. Every number deals the same
   game as on acecardgames.com.
 - Game of the Day: a deal for every game on every day from 31 December 2026
-  to the end of 2032, the same for everybody, in a calendar of the game on the table that shows the
-  days you played and won. Every Game of the Day can be won: the deals are
-  picked from the games that the solver won, and no deal of a game comes
-  twice. Days to come can be played in advance, a day without a deal cannot
-  be played.
+  to the end of 2032, the same for everybody, in a calendar of the game on the
+  table that shows the days you played and won. Every Game of the Day can be
+  won: the deals are picked from the games that the solver won, and no deal of
+  a game comes twice. Days to come can be played in advance, a day without a
+  deal cannot be played.
 - A game that you leave is kept, one for each game, also when you close the
   window. It goes on where it was, with its time and its moves.
 - Four players, each with their own games and statistics (Options, Player).
@@ -124,7 +124,8 @@ Only the top card moves, and an empty column takes a king.
 Two decks in ten columns, which build down whatever the suit. Only a run of
 one suit moves in one go, and a run from the king down to the ace leaves the
 table. A click on the stock deals a card on every column, which needs a card
-in every column first. One suit is the easy game, four suits the hard one.
+in every column first. The fewer suits, the
+easier it is to win.
 
 ### Carpet
 
@@ -275,14 +276,18 @@ SimplySign mobile app. SimplySign Desktop is not needed.
   that tell what a click does and which moves the game makes itself.
   `klondike.go`, `freecell.go` and `spider.go` are no more than that. A game
   is its number and its moves: undo plays the moves again without the last
-  one. No user interface, tested on any platform.
+  one. No user interface, tested on any platform. `winnable.txt` has the deals
+  that can be won, for New Game, and `daily.csv` the Game of the Day.
+- `solver`: a program of its own that finds the moves that win a deal and
+  writes those two files, see its [readme](solver/README.md).
 - `internal/table`: where the stacks and the cards lie in a window of a size,
   which card is under the mouse and which stack cards are dropped on.
 - `internal/art`: the cards, drawn from SVG in any size.
 - `internal/ui`: the window. `board.go` is the table with the cards, the
   mouse and the animations, `party.go` the end of a game that is won,
-  `app.go` the menus and the commands, `dialogs.go` Select Game and
-  Statistics, `theme.go` light and dark.
+  `app.go` the menus and the commands, `gamelist.go` Select Game, `daily.go`
+  the Game of the Day, `dialogs.go` Game Number and Statistics, `theme.go`
+  light and dark.
 - `internal/stats`, `internal/config`, `internal/update`: the statistics, the
   settings and the update check.
 - `internal/i18n`: the languages. `lang/<code>.json` has the texts of the
@@ -299,9 +304,8 @@ of Austin Gabriel, which are in the public domain (CC0); the licence is in
 out.
 
 The games are built the way
-[acecardgames-typescript](https://github.com/mevdschee/acecardgames-typescript)
-builds them, a solitaire engine in which a game is put together from kinds of
-stacks. A number deals the same game in both. The cards are shuffled as the
+[acecardgames](https://github.com/maussoft/acecardgames) builds them, a solitaire
+engine in which a game is put together from kinds of stacks. A number deals the same game in both. The cards are shuffled as the
 FreeCell of Windows shuffles them, which is how the numbers of FreeCell come
 to be the same.
 

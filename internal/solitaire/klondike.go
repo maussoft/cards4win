@@ -11,13 +11,12 @@ func Klondike(draw int) *Variant {
 		title = "Klondike, Draw Three"
 	}
 	return &Variant{
-		Name:       fmt.Sprintf("klondike-%d", draw),
-		Title:      title,
-		Group:      "Klondike",
-		Decks:      1,
-		WinRate:    map[int]float64{1: 0.35, 3: 0.2}[draw],
-		Difficulty: Easy,
-		Redeal:     true,
+		Name:    fmt.Sprintf("klondike-%d", draw),
+		Title:   title,
+		Group:   "Klondike",
+		Decks:   1,
+		WinRate: map[int]float64{1: 0.35, 3: 0.2}[draw],
+		Redeal:  true,
 		Rules: fmt.Sprintf(`Most people know Klondike as Solitaire, the name that it has in Windows.
 
 Click the stock in the upper left corner to turn %s over onto the waste. Only the top card of the waste can be taken. On the seven columns you build down in turns of red and black. The four stacks at the top collect a suit each, from the ace up to the king.
