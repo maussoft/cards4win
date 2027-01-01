@@ -90,7 +90,8 @@ way. That shows where the score sends a search the wrong way.
 The way to win that it finds is then made shorter, so that it is the most
 obvious one it can make of it: moves that lead back to a position that was
 there before are left out, and then every single move that the game can be
-won without.
+won without. That counts for `-timeout` too: when the time is up, the way to
+win is stored as short as it is by then.
 
 A game ends as `won`, as `exhausted` (every move that the solver tries was
 tried and none wins; as it leaves out some moves, a game like that may still

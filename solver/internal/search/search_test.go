@@ -3,6 +3,7 @@ package search
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/maussoft/cards4win/internal/solitaire"
 )
@@ -70,12 +71,30 @@ func TestCutLoops(t *testing.T) {
 		if g, ok := Play(v, 1, long); !ok || !g.Won {
 			t.Fatal("the moves with the detour do not win")
 		}
-		if got := cutLoops(v, 1, long); len(got) != len(moves) {
+		if got := cutLoops(v, 1, long, time.Time{}); len(got) != len(moves) {
 			t.Errorf("%d moves after the cut, want %d", len(got), len(moves))
 		}
 		return
 	}
 	t.Fatal("no place for a detour")
+}
+
+// Making a way to win shorter stops at the deadline, with a game that is won.
+func TestShortenDeadline(t *testing.T) {
+	v := solitaire.Find("freecell")
+	r := Solve(context.Background(), v, 2, Options{Nodes: 50000, Raw: true})
+	if r.Status != Won {
+		t.Fatal(r.Status)
+	}
+	found := len(PlayerMoves(r.Game))
+	over := shorten(v, 2, r.Game, time.Now().Add(-time.Second))
+	if n := len(PlayerMoves(over)); !over.Won || n != found {
+		t.Errorf("after the deadline: won %v in %d moves, not %d", over.Won, n, found)
+	}
+	full := shorten(v, 2, r.Game, time.Time{})
+	if n := len(PlayerMoves(full)); !full.Won || n >= found {
+		t.Errorf("without a deadline: won %v in %d moves, found in %d", full.Won, n, found)
+	}
 }
 
 func TestDecodeRejects(t *testing.T) {

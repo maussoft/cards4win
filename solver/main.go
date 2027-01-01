@@ -153,7 +153,7 @@ func solveCmd(fs *flag.FlagSet) func([]string) error {
 	from, to := rangeFlags(fs)
 	workers := fs.Int("workers", runtime.NumCPU(), "how many games are solved at once")
 	nodes := fs.Int("nodes", 300000, "how many positions a search looks at before it gives up, 0 is no limit")
-	timeout := fs.Duration("timeout", 2*time.Minute, "how long a search may take before it gives up, 0 is no limit")
+	timeout := fs.Duration("timeout", 2*time.Minute, "how long a search may take before it gives up, with making the way to win shorter, 0 is no limit")
 	retry := fs.Bool("retry", false, "try the games again where the search gave up or found no way to win")
 	raw := fs.Bool("raw", false, "store a way to win as found, without making it shorter")
 	verbose := fs.Bool("v", false, "print a line for every game")

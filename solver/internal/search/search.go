@@ -37,7 +37,8 @@ const (
 type Options struct {
 	// Nodes is how many games the search looks at, at most. 0 is no limit.
 	Nodes int
-	// Timeout is how long the search may take, at most. 0 is no limit.
+	// Timeout is how long the search may take, at most, with making the way
+	// to win shorter. 0 is no limit.
 	Timeout time.Duration
 	// Raw leaves the way to win as it was found, without making it shorter.
 	Raw bool
@@ -125,7 +126,7 @@ func Solve(ctx context.Context, v *solitaire.Variant, number int, opt Options) (
 				return res
 			}
 			if res.Nodes%512 == 0 {
-				if ctx.Err() != nil || !deadline.IsZero() && time.Now().After(deadline) {
+				if ctx.Err() != nil || past(deadline) {
 					return res
 				}
 			}
@@ -133,7 +134,7 @@ func Solve(ctx context.Context, v *solitaire.Variant, number int, opt Options) (
 			if end := r.look(base); end != nil {
 				won := solitaire.Replay(v, number, end.path())
 				if !opt.Raw {
-					won = shorten(v, number, won)
+					won = shorten(v, number, won, deadline)
 				}
 				res.Status, res.Game, res.Scan = Won, won, r.scan.name
 				return res
