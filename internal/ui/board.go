@@ -53,6 +53,15 @@ type sprite struct {
 	placed         bool // it has been on the table
 	closed         bool // it shows its back until it leaves: it waits to be dealt
 	away           bool // it has flown off, after the game was won
+	next           *leg // where it goes after it was dealt
+}
+
+// leg is the way that a card goes after it was dealt.
+type leg struct {
+	tx, ty, start float64
+	// Where it was dealt to, like in sprite.
+	zStack, zIndex int
+	stay           bool
 }
 
 // dragging is what the mouse holds.
@@ -182,16 +191,17 @@ func (a *App) resized() {
 
 // setCards puts the cards of a new game on the table. With deal they come
 // from the stock one by one, or from above the table when there is none.
-func (a *App) setCards(deal bool) {
+// It returns the time in milliseconds until the last card is dealt.
+func (a *App) setCards(deal bool) float64 {
 	a.sprites = make([]sprite, a.game.Cards())
 	a.celebrated, a.partyDue = a.game.Won, false
 	a.arrange(false, 0)
 	if a.lay == nil {
-		return
+		return 0
 	}
 	a.wantSheet()
 	if !deal || !a.cfg.Animate {
-		return
+		return 0
 	}
 	from := image.Pt((a.lay.Size.X-a.lay.CardW)/2, -2*a.lay.CardH)
 	if decks := a.game.Of(solitaire.Deck); len(decks) > 0 {
@@ -213,12 +223,14 @@ func (a *App) setCards(deal bool) {
 		sp.start, sp.dur, sp.closed = now+80+float64(i)*step, dealTime, true
 	}
 	a.startMoving()
+	return 80 + float64(max(0, len(order)-1))*step + dealTime
 }
 
 // arrange lays the game out and gives every card its place. With animate a
 // card that lies elsewhere glides there, after a delay in milliseconds;
 // cards that go from one stack to another leave together, and those that
-// go other ways leave one after the other.
+// go other ways leave one after the other. A card that still has to be dealt
+// is dealt first, and goes on from there.
 func (a *App) arrange(animate bool, delay float64) {
 	if a.game == nil || a.cw <= 0 || a.ch <= 0 {
 		return
@@ -239,17 +251,28 @@ func (a *App) arrange(animate bool, delay float64) {
 			switch {
 			case !animate || !sp.placed:
 				sp.x, sp.y, sp.tx, sp.ty, sp.dur, sp.placed, sp.closed = tx, ty, tx, ty, 0, true, false
+				sp.next = nil
 			case sp.tx == tx && sp.ty == ty && (sp.dur > 0 || sp.x == tx && sp.y == ty):
 				// It lies there, or is on its way.
+				sp.next = nil
+			case sp.next != nil && sp.next.tx == tx && sp.next.ty == ty:
+				// It goes there after it was dealt.
 			default:
 				moving := sp.dur > 0
-				if !moving {
-					sp.zStack, sp.zIndex, sp.stay = from, fromIndex, from == stack
-				} else {
-					sp.stay = sp.stay && from == stack
+				dealt := sp.next != nil || moving && sp.closed // it is dealt first
+				stay := from == stack
+				switch {
+				case sp.next != nil:
+					stay = stay && sp.next.stay
+				case dealt:
+					sp.next = &leg{zStack: from, zIndex: fromIndex}
+				case moving:
+					stay = stay && sp.stay
+				default:
+					sp.zStack, sp.zIndex = from, fromIndex
 				}
 				start := now + delay
-				if !sp.stay {
+				if !stay {
 					// Cards that close up in their stack go with the move
 					// that made them do so; the others take turns.
 					r := route{from, stack}
@@ -260,6 +283,11 @@ func (a *App) arrange(animate bool, delay float64) {
 					}
 					start += float64(n) * routeStep
 				}
+				if dealt {
+					sp.next.tx, sp.next.ty, sp.next.start, sp.next.stay = tx, ty, start, stay
+					continue
+				}
+				sp.stay = stay
 				if moving && sp.start <= now {
 					start = now // it is in the air: it does not stop there
 				}
@@ -301,6 +329,12 @@ func (a *App) tick() {
 		switch {
 		case t >= 1:
 			sp.x, sp.y, sp.dur, sp.closed = sp.tx, sp.ty, 0, false
+			if n := sp.next; n != nil { // it was dealt, and goes on
+				sp.fx, sp.fy, sp.tx, sp.ty = sp.x, sp.y, n.tx, n.ty
+				sp.start, sp.dur = max(now, n.start), glideTime
+				sp.zStack, sp.zIndex, sp.stay, sp.next = n.zStack, n.zIndex, n.stay, nil
+				busy = true
+			}
 		case t > 0:
 			ease := 1 - (1-t)*(1-t)*(1-t) // fast at first, slow at the end
 			sp.x, sp.y, sp.closed = sp.fx+(sp.tx-sp.fx)*ease, sp.fy+(sp.ty-sp.fy)*ease, false
@@ -697,7 +731,7 @@ func (a *App) mouseMove(pt image.Point) {
 		if index >= d.index {
 			sp := &a.sprites[card.ID]
 			at := pt.Sub(d.grab).Add(a.lay.Card(d.stack, index).Sub(first))
-			sp.x, sp.y, sp.dur = float64(at.X), float64(at.Y), 0
+			sp.x, sp.y, sp.dur, sp.next = float64(at.X), float64(at.Y), 0, nil
 		}
 	}
 	a.redraw()

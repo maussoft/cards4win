@@ -507,11 +507,10 @@ func (a *App) show(g *solitaire.Game, elapsed time.Duration, counted, deal bool)
 	a.daily, a.demoUsed, a.redo = "", false, nil
 	a.setTitle()
 	a.setNote("")
-	a.setCards(deal)
+	delay := a.setCards(deal)
 	if deal { // cards that can go up at once, like the aces in a cell
-		delay := 0.0
-		if a.cfg.Animate {
-			delay = dealAll + dealTime
+		if delay > 0 { // when all the cards are dealt
+			delay += autoStep
 		}
 		a.autoMoves(delay)
 	}
