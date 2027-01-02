@@ -4,8 +4,8 @@ package ui
 
 // The About window, laid out like the one of note4win: the logo on the
 // left; on the right the name, the version, a one-line description, the
-// author's copyright, the licence, where the cards are from and a link to the
-// project. No buttons: Esc, Enter or the window's close button close it.
+// author's copyright, the licence and a link to the project. No buttons:
+// Esc, Enter or the window's close button close it.
 
 import (
 	"os"
@@ -30,12 +30,11 @@ func showAbout(a *App) {
 	description := i18n.T("Thirteen classic solitaire card games for Windows.")
 	copyright := i18n.T("© %d %s (author: Maurits van der Schee)", max(time.Now().Year(), 2026), author)
 	license := i18n.T("Released under the MIT License.")
-	cards := i18n.T("The cards are the deck Tableau, in the public domain (CC0).")
 	x, w := 124, 320
-	for _, s := range []string{ver, description, copyright, license, cards} {
+	for _, s := range []string{ver, description, copyright, license} {
 		w = max(w, measure(s)+16)
 	}
-	wnd := newModal(a.wnd, ui.OptsModal().Title(i18n.T("About %s", appName)).Size(ui.Dpi(x+w+16, 212)))
+	wnd := newModal(a.wnd, ui.OptsModal().Title(i18n.T("About %s", appName)).Size(ui.Dpi(x+w+16, 190)))
 	text := func(t string, y, h int) *ui.Static {
 		return ui.NewStatic(wnd, ui.OptsStatic().Text(t).Position(ui.Dpi(x, y)).Size(ui.Dpi(w, h)).
 			CtrlStyle(co.SS_LEFT|co.SS_NOPREFIX))
@@ -45,7 +44,6 @@ func showAbout(a *App) {
 	text(description, 86, 20)
 	text(copyright, 114, 20)
 	text(license, 136, 20)
-	text(cards, 158, 20)
 
 	wnd.On().WmCommandAccelMenu(uint16(co.ID_OK), func() { closeModal(wnd) })     // Enter
 	wnd.On().WmCommandAccelMenu(uint16(co.ID_CANCEL), func() { closeModal(wnd) }) // Esc
@@ -77,7 +75,7 @@ func showAbout(a *App) {
 			procDrawIconEx.Call(hdc, uintptr(ui.DpiX(26)), uintptr(ui.DpiY(24)), icon, uintptr(iconSize), uintptr(iconSize), 0, 0, 3) // DI_NORMAL
 		}
 		old := selectObject(hdc, normal)
-		left, top := int32(ui.DpiX(x)), int32(ui.DpiY(180))
+		left, top := int32(ui.DpiX(x)), int32(ui.DpiY(158))
 		linkRect = win.RECT{Left: left, Top: top, Right: left + textWidth(hdc, utf16Of(repoURL)), Bottom: top + int32(ui.DpiY(20))}
 		procSetBkMode.Call(hdc, 1)
 		setTextColor(hdc, colors.link)
