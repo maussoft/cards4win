@@ -297,9 +297,9 @@ SimplySign mobile app. SimplySign Desktop is not needed.
 
 ## Credits
 
-The cards are the [Public Domain and CC0 Playing
-Cards](https://github.com/AustinGabriel/Public-Domain-and-CC0-Playing-Cards)
-of Austin Gabriel, which are in the public domain (CC0); the licence is in
+The cards are the deck Tableau of
+[playing-cards](https://github.com/mevdschee/playing-cards), which is made for
+card games on a screen and is in the public domain (CC0); the licence is in
 `internal/art/svg`. The files have other names here, and the jokers are left
 out.
 

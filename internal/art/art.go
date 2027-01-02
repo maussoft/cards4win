@@ -1,7 +1,6 @@
 // Package art draws the playing cards. The faces and the backs are the SVG
-// files in svg/, from the Public Domain and CC0 Playing Cards of Austin
-// Gabriel (github.com/AustinGabriel/Public-Domain-and-CC0-Playing-Cards,
-// CC0, see svg/LICENSE). They are embedded and drawn at the size that the
+// files in svg/, the deck Tableau of github.com/mevdschee/playing-cards
+// (CC0, see svg/LICENSE). They are embedded and drawn at the size that the
 // window asks for, so a card is sharp at any size. The places of the table
 // where a stack of cards goes are drawn here as well.
 //
@@ -43,10 +42,6 @@ var Backs = []string{"blue", "red"}
 // corner is the radius of the corners of a card, as a part of its width.
 const corner = 0.05
 
-// frameScale is how much the groups around the frame of a court card scale
-// it: matrix(2,0,0,2) and matrix(1.244563,0,0,1.119486) in every file.
-const frameScale = 2 * 1.18
-
 // Face draws the face of a card: suit 0 to 3 as in Suits, rank 1 (ace) to
 // 13 (king). The image has premultiplied alpha and is see-through outside
 // the round corners.
@@ -62,9 +57,9 @@ func Back(name string, w, h int) (*image.RGBA, error) {
 	return card("back-"+name, w, h)
 }
 
-// card draws a file and a thin line around it. A card is white up to its
-// edge, so without the line a card would not stand out on the card under
-// it.
+// card draws a file and a thin line around it. The files have a line along
+// the edge as well, but on a small card that is too thin to make a card stand
+// out on the card under it.
 func card(name string, w, h int) (*image.RGBA, error) {
 	if w <= 0 || h <= 0 {
 		return nil, fmt.Errorf("no card of %d by %d", w, h)
@@ -73,9 +68,6 @@ func card(name string, w, h int) (*image.RGBA, error) {
 	if err != nil {
 		return nil, err
 	}
-	// The files have a width and a height of 100%, which oksvg cannot read
-	// and which makes it skip the view box that follows.
-	data = bytes.Replace(data, []byte(`width="100%" height="100%" `), nil, 1)
 	icon, err := oksvg.ReadIconStream(bytes.NewReader(data), oksvg.IgnoreErrorMode)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
@@ -84,12 +76,6 @@ func card(name string, w, h int) (*image.RGBA, error) {
 		return nil, fmt.Errorf("%s: no view box", name)
 	}
 	icon.SetTarget(0, 0, float64(w), float64(h))
-	// oksvg draws a line as wide as the file says, whatever the size of the
-	// drawing. The only lines in the files are the frames of the court
-	// cards, which lie in groups that make them frameScale times as wide.
-	for i := range icon.SVGPaths {
-		icon.SVGPaths[i].LineWidth *= frameScale * float64(w) / icon.ViewBox.W
-	}
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 	scanner := rasterx.NewScannerGV(w, h, img, img.Bounds())
 	d := rasterx.NewDasher(w, h, scanner)
